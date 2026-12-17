@@ -1,5 +1,6 @@
 // Server results only. Check consistency before showing the saved scenario.
 import 'dart:math' as math;
+import 'conifer_model.dart';
 
 const criticalWindMethodId = 'static_crown_thresholds_v1';
 const sectionMethodId = 'healthy_circular_section_mor_v1';
@@ -60,7 +61,10 @@ Map<String, dynamic> sectionInputs(Map<String, dynamic> form) {
   final reportWind = form['use_report_wind'] == true;
   final critical = form['calculate_critical'] == true;
   final root = critical && form['include_root'] == true;
-  if (root && !sectionOrigins.containsKey(form['root_origin'])) {
+  final experimental = root && form['use_root_model'] == true;
+  if (root &&
+      !experimental &&
+      !sectionOrigins.containsKey(form['root_origin'])) {
     throw const FormatException(
         'Укажите происхождение момента закрепления корней.');
   }
@@ -75,7 +79,8 @@ Map<String, dynamic> sectionInputs(Map<String, dynamic> form) {
         'method_id': criticalWindMethodId,
         'include_report_wind': reportWind
       },
-    if (root)
+    if (experimental) 'root_model': coniferInput(form),
+    if (root && !experimental)
       'root_resistance': {
         'value': number('root_moment_text'),
         'unit': 'N m',
@@ -148,17 +153,43 @@ class SectionScienceResult {
   Map? get thresholds => raw['critical_wind'] as Map?;
   static String _speed(num speed) =>
       speed < 0.01 ? speed.toStringAsPrecision(3) : speed.toStringAsFixed(2);
+  String get modelSummary {
+    final estimate = raw['root_estimate'] as Map;
+    return 'Эксперимент · ${coniferNames[estimate["species"]]} · ${coniferModels[estimate["model"]]}';
+  }
+
+  static const modelWarning =
+      'Зарубежная модель без проверки для Беларуси. Состояние корней по фото не установлено.';
+
+  String get thresholdComparison {
+    final t = thresholds!;
+    final delta = (t['uprooting_m_s'] as num) - (t['stem_break_m_s'] as num);
+    if (delta.abs() < .01) {
+      return 'Разница порогов меньше 0,01 м/с. Порядок не различаем.';
+    }
+    return 'В этом сценарии ${delta < 0 ? "порог вывала" : "порог слома сечения"} ниже на ${_speed(delta.abs())} м/с.';
+  }
+
   List<String> get thresholdLines {
     final t = thresholds;
     if (t == null) return const [];
     final root = t['uprooting_m_s'];
+    final estimate = raw['root_estimate'];
     return [
       'Условные пороги скорости у кроны по статической модели',
+      if (estimate is Map) ...[
+        modelSummary,
+        'Сопротивление вывалу у земли — ${((raw["root_capacity_nm"] as num) / 1000).toStringAsFixed(2)} кН·м.',
+        modelWarning,
+      ],
       'Слом выбранного сечения — ${_speed(t['stem_break_m_s'])} м/с.',
       if (root == null)
         'Вывал не рассчитан. Нужен предельный момент закрепления корней в грунте.'
+      else if (estimate != null)
+        'Вывал дерева — ${_speed(root)} м/с.'
       else
         'Вывал при заданном закреплении — ${_speed(root)} м/с.',
+      if (root is num) thresholdComparison,
     ];
   }
 
@@ -166,6 +197,14 @@ class SectionScienceResult {
     final wind = raw['wind_load'];
     if (wind is! Map || wind['weather'] == null) return const [];
     String summary(String label, Map item) {
+      if (raw['root_estimate'] != null) {
+        final force = item['force_n'] as num;
+        final ground = force * (wind['crown_center_height_m'] as num);
+        final stem = item['moment_nm'] as num;
+        return '$label, ${item["speed_m_s"]} м/с · сила ${force.toStringAsFixed(2)} Н. '
+            'Момент в сечении ${(stem / 1000).toStringAsFixed(2)} кН·м, '
+            'у земли ${(ground / 1000).toStringAsFixed(2)} кН·м.';
+      }
       final ratio = item['capacity_to_load_ratio'];
       final comparison = ratio is num
           ? ' · сопротивление / нагрузка ${ratio.toStringAsPrecision(4)}'
@@ -250,6 +289,9 @@ class SectionScienceResult {
         return false;
       }
       final force = item['force_n'] as num;
+      if (inputs.containsKey('root_model') && !(force * center).isFinite) {
+        return false;
+      }
       final moment = item['moment_nm'] as num;
       final ratio = item['capacity_to_load_ratio'];
       if (item['speed_m_s'] == 0) {
@@ -318,7 +360,13 @@ class SectionScienceResult {
     final limits = map['critical_wind'];
     final root = inputs['root_resistance'];
     final wind = map['wind_load'];
+    final modeled = inputs.containsKey('root_model');
+    if (modeled != map.containsKey('root_estimate') ||
+        (modeled && inputs.containsKey('root_resistance'))) {
+      return null;
+    }
     if (inputs.containsKey('critical_wind') ||
+        modeled ||
         map.containsKey('critical_wind') ||
         inputs.containsKey('root_resistance') ||
         map['root_capacity_nm'] != null) {
@@ -369,7 +417,29 @@ class SectionScienceResult {
           !balanced(limits['stem_break_m_s'], wind['lever_arm_m'], capacity)) {
         return null;
       }
-      if (!inputs.containsKey('root_resistance')) {
+      if (modeled) {
+        final moment = map['root_capacity_nm'];
+        if (!validConiferEstimate(
+                inputs['root_model'], map['root_estimate'], moment) ||
+            (map['root_estimate']['tree_height_m'] as num) + 1e-8 <
+                (wind['crown_base_height_m'] as num) +
+                    (wind['crown_height_m'] as num) ||
+            limits['uprooting_status'] != 'scenario' ||
+            !balanced(limits['uprooting_m_s'], wind['crown_center_height_m'],
+                moment)) {
+          return null;
+        }
+        final delta = (limits['uprooting_m_s'] as num) -
+            (limits['stem_break_m_s'] as num);
+        if (limits['lower_threshold'] !=
+            (delta.abs() < .01
+                ? 'within_0.01'
+                : delta > 0
+                    ? 'stem_break'
+                    : 'uprooting')) {
+          return null;
+        }
+      } else if (!inputs.containsKey('root_resistance')) {
         if (limits['uprooting_m_s'] != null ||
             map['root_capacity_nm'] != null ||
             limits['uprooting_status'] != 'missing_root_resistance') {
@@ -421,7 +491,10 @@ class SectionScienceResult {
   }
 
   List<String> get lines => [
-        'Расчётный предельный момент заданного сечения: ${capacityNm.toStringAsFixed(2)} Н·м.',
+        if (raw['root_estimate'] != null)
+          'Предельный момент сечения — ${(capacityNm / 1000).toStringAsFixed(2)} кН·м.'
+        else
+          'Расчётный предельный момент заданного сечения: ${capacityNm.toStringAsFixed(2)} Н·м.',
         ...windSummaries,
         ...thresholdLines,
         ...detailLines,
@@ -447,7 +520,11 @@ class SectionScienceResult {
             'Время запроса погоды: ${wind['weather']['request_at']}.',
         ],
         if (thresholds != null) ...[
+          if (inputs['root_model'] != null)
+            'Плечо для вывала от земли — ${(wind["crown_center_height_m"] as num).toStringAsFixed(2)} м.',
           'Порог определяется равенством момента ветра и заданного сопротивления. Площадь и Cd постоянны. Это скорость у кроны, без пересчёта к высоте 10 м.',
+          if (inputs['root_model'] case final Map model)
+            ...coniferDetails(model, raw['root_estimate'] as Map),
           if (inputs['root_resistance'] case final Map root)
             'Момент закрепления ${root['value']} Н·м. Плечо от земли ${(wind['crown_center_height_m'] as num).toStringAsFixed(2)} м. ${sectionOrigins[root['origin']]}. Источник — ${root['source']}.',
         ],

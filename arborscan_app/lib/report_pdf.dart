@@ -340,7 +340,9 @@ Future<Uint8List> buildReportPdf(ReportExportData data,
             text(data.method),
             ...data.metrics.expand(metricWidgets),
             if (s.containsKey('science_result')) ...[
-              heading('Сценарий одного сечения'),
+              heading(s['science_result'] is Map && s['science_result']['root_estimate'] != null
+                  ? 'Слом сечения и вывал дерева'
+                  : 'Сценарий одного сечения'),
               if (SectionScienceResult.parse(s['science_result'])
                   case final result?)
                 ...result.lines.map(text)

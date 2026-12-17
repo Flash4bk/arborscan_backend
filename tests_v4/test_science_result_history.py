@@ -113,14 +113,14 @@ class ScienceHistoryTests(unittest.TestCase):
         self.assertAlmostEqual(reopened['load_comparison']['capacity_to_load_ratio'],
                                reopened['capacity_nm'] / 10_000)
 
-    def _wind_inputs(self, ordinary, gust, *, crown=True, environment=None):
+    def _wind_inputs(self, ordinary, gust, *, crown=True, environment=None, length_m=2):
         from arborscan_v4.report_history import validate_snapshot
         from tests_v4.test_environment import conditions
         from tests_v4.test_reference_geometry import v2
         from tests_v4.test_report_history import IMAGE as PHOTO
 
         source = v2()
-        source['reference'].update(length_m=2, crown_height=[
+        source['reference'].update(length_m=length_m, crown_height=[
             {'x': .5, 'y': .5}, {'x': .5, 'y': .8},
         ] if crown else [])
         source['environment'] = environment or conditions()
@@ -141,6 +141,40 @@ class ScienceHistoryTests(unittest.TestCase):
                                    'source': 'Synthetic drag example'},
         )
         return values
+
+    def test_conifer_uses_reference_height_and_reopens_without_weather(self):
+        values = self._wind_inputs(None, None, length_m=5)
+        values.update(critical_wind=dict(method_id='static_crown_thresholds_v1', include_report_wind=False),
+                      root_model=dict(method_id='conifer_anchorage_v1', model='fi_d2h',
+                                      species='Picea abies', dbh_cm=19, source='demo',
+                                      conditions_confirmed=True))
+        original = self.store.get(OWNER, SOURCE)
+        saved = self.call(values=values)
+        result = saved['science_result']
+        self.assertEqual(result['root_estimate']['tree_height_m'], 20)
+        self.assertAlmostEqual(result['root_capacity_nm'], 33000 * .19**2 * 20)
+        self.assertIsNone(result['wind_load']['weather'])
+        self.assertEqual(result['critical_wind']['lower_threshold'], 'uprooting')
+        self.assertEqual(self.store.get(OWNER, SOURCE), original)
+        self.assertEqual(self.call(values=values)['science_result'], result)
+        self.assertEqual(DiskStore(Path(self.tmp.name) / 'wind').get(OWNER, RESULT)
+                         ['snapshot']['science_result'], result)
+        values['root_model']['species'] = 'Pinus sylvestris'
+        with self.assertRaises(HTTPException) as error:
+            self.call(values=values)
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_reject_injected_tree_height_and_unsupported_species_before_saving(self):
+        values = self._wind_inputs(10, 15)
+        values['critical_wind'] = dict(method_id='static_crown_thresholds_v1', include_report_wind=True)
+        for extra in [dict(tree_height_m=20), dict(species='Pinus nigra'), dict(model='pl_dbh')]:
+            values['root_model'] = {**dict(method_id='conifer_anchorage_v1', model='fi_d2h',
+                                           species='Pinus sylvestris', dbh_cm=20, source='demo',
+                                           conditions_confirmed=True), **extra}
+            with self.assertRaises(HTTPException) as error:
+                self.call(values=values)
+            self.assertEqual(error.exception.status_code, 422)
+            self.assertEqual(len(self.store.rows()), 1)
 
     def test_thresholds_use_distinct_arms_and_preserve_both_versions(self):
         values = self._wind_inputs(10, 15)

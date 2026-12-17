@@ -453,6 +453,192 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  Map<String, dynamic> coniferFixture() =>
+      jsonDecode(File('test/fixtures/conifer_wind_v1.json').readAsStringSync());
+
+  test('conifer estimate and lower threshold must both match the saved inputs',
+      () {
+    final checked = SectionScienceResult.parse(coniferFixture())!;
+    final lines = checked.lines.join(' ');
+    for (final expected in [
+      '28.80 кН·м',
+      '17.25 м/с',
+      '14.06 м/с',
+      'порог вывала ниже на 3.19 м/с',
+      '10.1093/treephys/27.9.1217'
+    ]) {
+      expect(lines, contains(expected));
+    }
+    for (final change in <void Function(Map)>[
+      (m) => m['root_estimate']['tree_height_m'] = 19,
+      (m) => m['input_snapshot']['root_model']['species'] = 'Picea abies',
+      (m) => m['root_estimate']['field_validated'] = true,
+      (m) => m['root_estimate']['source_doi'] = 'wrong',
+      (m) => m['critical_wind']['lower_threshold'] = 'stem_break',
+      (m) => m['input_snapshot']['root_model']['dbh_cm'] = 19,
+      (m) => m['input_snapshot']['root_resistance'] = {},
+      (m) => m.remove('root_estimate'),
+    ]) {
+      final result = coniferFixture();
+      change(result);
+      expect(SectionScienceResult.parse(result), isNull);
+    }
+  });
+
+  test('spruce mass and pine regression require explicit field data', () {
+    final form = {
+      ...scienceForm(),
+      'calculate_critical': true,
+      'include_root': true,
+      'use_root_model': true,
+      'root_species': 'Picea abies',
+      'root_model': 'fi_mass',
+      'root_dbh_cm': '19,2',
+      'section_height_text': '1,3',
+      'wind_drag_text': '0.4',
+      'root_measurements': 'DEMO',
+      'root_conditions': true,
+      'root_moment_text': '40000'
+    };
+    expect(() => sectionInputs(form), throwsFormatException);
+    form['fresh_stem_mass_kg'] = '220';
+    final inputs = sectionInputs(form);
+    expect(inputs.containsKey('root_resistance'), isFalse);
+    expect(inputs['root_model']['fresh_stem_mass_kg'], 220);
+    expect(inputs['root_model']['dbh_cm'], 19.2);
+    for (final override in [
+      {'root_model': 'pl_dbh'},
+      {'root_conditions': false},
+      {'root_dbh_cm': '15.9'},
+      {'root_species': 'Pinus nigra'},
+      {'root_measurements': ''}
+    ]) {
+      expect(
+          () => sectionInputs({...form, ...override}), throwsFormatException);
+    }
+    final pine = sectionInputs(
+        {...form, 'root_species': 'Pinus sylvestris', 'root_model': 'pl_dbh'});
+    expect(pine['root_model'].containsKey('fresh_stem_mass_kg'), isFalse);
+  });
+
+  testWidgets(
+      'experimental mode restores DBH, switches species and saves the compared thresholds',
+      (tester) async {
+    var posts = 0;
+    final api = service((request) async {
+      if (request.method == 'GET') {
+        return scienceJson({
+          'science_version': 1,
+          'methods': [sectionMethodId],
+          'section_wind_load': true,
+          'critical_wind_method': criticalWindMethodId,
+          'root_model_method': 'conifer_anchorage_v1',
+        });
+      }
+      posts++;
+      final body = jsonDecode(request.body);
+      final input = body['inputs'];
+      expect(input['root_model']['species'], 'Pinus sylvestris');
+      expect(input['root_model']['dbh_cm'], 20);
+      final result = coniferFixture();
+      result['input_snapshot'] = input;
+      result['result_id'] = body['version_id'];
+      result['source_version_id'] = scienceSource;
+      for (final key in ['weather', 'ordinary', 'gust']) {
+        result['wind_load'][key] = null;
+      }
+      return scienceJson({...scienceReply(body), 'science_result': result});
+    });
+    final ref = {
+      ...measure(2.5).toJson(),
+      'version': 2,
+      'method': 'known_object_segment_v2',
+      'crown_height': [
+        {'x': .5, 'y': .5},
+        {'x': .5, 'y': .2}
+      ]
+    };
+    Widget page() => MaterialApp(
+        home: ScienceSectionPage(
+            sourceVersionId: scienceSource,
+            service: api,
+            sourceSnapshot: {'reference': ref}));
+    await api.saveForm('first', scienceSource, {
+      ...scienceForm(),
+      'mor_mpa_text': '50',
+      'calculate_critical': true,
+      'include_root': true,
+      'section_height_text': '1,3',
+      'wind_drag_text': '0.4'
+    });
+    await tester.pumpWidget(page());
+    await tester.pumpAndSettle();
+    Future<Finder> bring(String key) async {
+      final target = find.byKey(ValueKey(key));
+      await tester.scrollUntilVisible(target, 160,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      return target;
+    }
+
+    Future<void> tap(String key) async {
+      await tester.tap(await bring(key));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('experimental-root');
+    await tap('Picea abies');
+    await tester.enterText(await bring('root_dbh_cm'), '20');
+    await tester.enterText(await bring('root_measurements'), 'DEMO');
+    await tester.pumpAndSettle();
+    await tap('root-conditions');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(page());
+    await tester.pumpAndSettle();
+    await bring('Picea abies');
+    expect(
+        tester
+            .widget<ChoiceChip>(find.byKey(const ValueKey('Picea abies')))
+            .selected,
+        isTrue);
+    await tap('Pinus sylvestris');
+    expect(
+        tester.widget<TextField>(await bring('root_dbh_cm')).controller!.text,
+        '20');
+    expect(
+        tester.widget<CheckboxListTile>(await bring('root-conditions')).value,
+        isFalse);
+    await tap('root-conditions');
+    await tap('calculate-section');
+    expect(posts, 1);
+    await tester.scrollUntilVisible(
+        find.textContaining('порог вывала ниже'), 150,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.byType(ScienceResultCard), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('conifer API fixture exports to PDF', () async {
+    final result = coniferFixture();
+    final data = ReportExportData(local: true, photo: fixturePhoto(), record: {
+      'analysis_id': scienceOwner,
+      'version_id': result['result_id'],
+      'parent_id': result['source_version_id']
+    }, snapshot: {
+      'version': 1,
+      'kind': 'legacy',
+      'captured_at': '2026-12-17T10:00:00Z',
+      'report': {'species': 'ДЕМО · условная сосна'},
+      'science_result': result,
+    });
+    final pdf =
+        await buildReportPdf(data, generatedAt: DateTime.utc(2026, 12, 17));
+    expect(pdf.length, greaterThan(10000));
+    final out = Platform.environment['ARBORSCAN_CONIFER_PDF'];
+    if (out != null) await File(out).writeAsBytes(pdf);
+  });
+
   test('thresholds from API fixture export to PDF', () async {
     final result = thresholdsFixture();
     final data = ReportExportData(local: true, photo: fixturePhoto(), record: {

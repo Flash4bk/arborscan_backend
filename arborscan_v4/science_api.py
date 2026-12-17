@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
-from arborscan_science import section
+from arborscan_science import anchorage, section
 from arborscan_science.section import ScienceInputError, section_capacity
 from .corrections_api import current_user, _uuid
 from .environment_snapshot import validate_environment
@@ -39,9 +39,10 @@ def _wind_source(snapshot, *, include_weather=True):
         raise ScienceInputError('missing_crown_projection', 'reference',
                                 'В эталоне нужны ширина, низ и верх живой кроны.') from None
 
+    dimensions = {'crown_width_m': width, 'crown_height_m': height, 'crown_base_height_m': base,
+                  'tree_height_m': geometry['tree_height']['value']}
     if not include_weather:
-        return {'crown_width_m': width, 'crown_height_m': height, 'crown_base_height_m': base,
-                'speeds_m_s': {'ordinary': None, 'gust': None}, 'weather': None}
+        return {**dimensions, 'speeds_m_s': {'ordinary': None, 'gust': None}, 'weather': None}
     env = snapshot.get('environment')
     try:
         validate_environment(env)
@@ -57,7 +58,7 @@ def _wind_source(snapshot, *, include_weather=True):
     except (ValueError, KeyError, TypeError, ArithmeticError):
         raise ScienceInputError('missing_report_wind', 'weather',
                                 'В исходной версии отчёта нужен сохранённый ветер или порыв.') from None
-    return {'crown_width_m': width, 'crown_height_m': height, 'crown_base_height_m': base,
+    return {**dimensions,
             'speeds_m_s': speeds,
             'weather': {**{key: weather.get(key) for key in ('source', 'kind', 'data_at', 'request_at')},
                         'wind_direction_deg': values.get('wind_direction_deg')}}
@@ -121,6 +122,8 @@ def save_section_result(owner, source_version, result_version, inputs, store=Non
     implementation = Path(section.__file__).read_bytes()
     if 'wind_load' in result:
         implementation += Path(reference_geometry.__file__).read_bytes() + Path(__file__).read_bytes()
+    if 'root_estimate' in result:
+        implementation += Path(anchorage.__file__).read_bytes()
     result.update(
         result_id=result_version,
         source_version_id=source_version,
@@ -147,6 +150,7 @@ def capabilities(owner=Depends(current_user)):
     ReportStore().ready()
     return {'science_version': 1, 'methods': [section.METHOD_ID], 'section_load_comparison': True,
             'section_wind_load': True, 'critical_wind_method': section.CRITICAL_METHOD_ID,
+            'root_model_method': anchorage.CONIFER_METHOD_ID,
             'validation_status': 'scenario_software_only',
             'photo_beta_available': False, 'field_validated': False}
 

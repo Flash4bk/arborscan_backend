@@ -11,6 +11,63 @@ import math
 import sys
 
 
+CONIFER_METHOD_ID = 'conifer_anchorage_v1'
+# Lundström et al. (2007), Table 4, Finnish series, footnote 3.
+# DBH range (cm), slope (N m / m³), slope (N m / kg fresh stem).
+_FINNISH = {'Pinus sylvestris': (14, 23, 36000, 130),
+            'Picea abies': (16, 23, 33000, 110)}
+
+
+def conifer_example(request, tree_height_m):
+    """Reproduce a selected foreign study, never a local calibration.
+
+    Height is resolved from the immutable reference by the server. DBH is
+    separate from the diameter of the section being checked for breakage.
+    """
+    if not isinstance(request, dict):
+        raise ValueError('Укажите параметры экспериментального расчёта.')
+    keys = {'method_id', 'model', 'species', 'dbh_cm', 'source', 'conditions_confirmed'}
+    model = request.get('model')
+    if model == 'fi_mass':
+        keys.add('fresh_stem_mass_kg')
+    species = request.get('species')
+    if (set(request) != keys or request.get('method_id') != CONIFER_METHOD_ID
+            or model not in ('fi_d2h', 'fi_mass', 'pl_dbh')
+            or not isinstance(species, str) or species not in _FINNISH
+            or (model == 'pl_dbh' and species != 'Pinus sylvestris')):
+        raise ValueError('Проверьте вид дерева, метод и состав входных данных.')
+    if request['conditions_confirmed'] is not True or not _text(request['source']):
+        raise ValueError('Укажите источник обмеров и подтвердите условия модели.')
+    dbh = request['dbh_cm']
+    if not _positive(tree_height_m) or tree_height_m <= 1.3 or not _positive(dbh):
+        raise ValueError('Нужны высота дерева более 1,3 м и диаметр в коре на высоте 1,3 м.')
+    low, high, b, creg = _FINNISH[species]
+    if model == 'pl_dbh':
+        low, high = 12, 43
+        if not 15 <= tree_height_m <= 30:
+            raise ValueError('Польская выборка ограничена высотой 15–30 м.')
+    if not low <= dbh <= high:
+        raise ValueError(f'Диаметр на 1,3 м должен быть в диапазоне {low}–{high} см.')
+    doi = '10.1093/treephys/27.9.1217'
+    d = dbh / 100
+    if model == 'fi_d2h':
+        moment = b * d**2 * tree_height_m
+    elif model == 'fi_mass':
+        mass = request['fresh_stem_mass_kg']
+        if not _positive(mass):
+            raise ValueError('Укажите свежую массу ствола с корой без ветвей, кг.')
+        moment = creg * mass
+    else:
+        # Kałuża (2012), Fig. 1. Power fit in kNm, D in metres.
+        doi = '10.2478/v10111-012-0013-5'
+        moment = 1000 * 1072.2 * d**2.1616
+    if not _positive(moment):
+        raise ValueError('Момент вывала вне численного диапазона.')
+    return dict(method_id=CONIFER_METHOD_ID, model=model, species=species,
+                source_doi=doi, tree_height_m=tree_height_m, moment_nm=moment,
+                field_validated=False)
+
+
 def _positive(x):
     return type(x) in (int, float) and 0 < x <= sys.float_info.max
 

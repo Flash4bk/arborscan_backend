@@ -5,6 +5,7 @@ import 'api_config.dart';
 import 'corrections_service.dart';
 import 'report_history_service.dart';
 import 'science_section.dart';
+import 'conifer_model.dart';
 
 /// Small account-owned input journal. The API calculates and saves the result;
 /// this journal only preserves form fields and the exact pending operation.
@@ -14,6 +15,7 @@ class ScienceSectionService {
   bool supportsLoadComparison = false;
   bool supportsWindLoad = false;
   bool supportsCriticalWind = false;
+  bool supportsRootModel = false;
   ScienceSectionService({ReportHistoryService? history})
       : history = history ?? ReportHistoryService();
   static Future<void>? _writes;
@@ -103,6 +105,8 @@ class ScienceSectionService {
       supportsWindLoad = result['section_wind_load'] == true;
       supportsCriticalWind = supportsWindLoad &&
           result['critical_wind_method'] == criticalWindMethodId;
+      supportsRootModel = supportsCriticalWind &&
+          result['root_model_method'] == coniferMethodId;
       return result['science_version'] == 1 &&
           result['methods'] is List &&
           (result['methods'] as List).contains(sectionMethodId);

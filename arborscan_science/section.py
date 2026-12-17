@@ -14,6 +14,8 @@ import json
 import math
 from typing import Any
 
+from .anchorage import conifer_example
+
 
 METHOD_ID = 'healthy_circular_section_mor_v1'
 WIND_METHOD_ID = 'reference_crown_ellipse_drag_v1'
@@ -140,7 +142,8 @@ def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
     if not isinstance(inputs, dict) or type(inputs.get('schema_version')) is not int or inputs['schema_version'] != 1:
         raise ScienceInputError('unsupported_schema', 'schema_version', 'Неподдержанная версия научных входов.')
     allowed = {'schema_version', 'diameter', 'effective_mor', 'section_model', 'strength_definition',
-               'section_height', 'applied_moment', 'wind_drag_coefficient', 'critical_wind', 'root_resistance'}
+               'section_height', 'applied_moment', 'wind_drag_coefficient', 'critical_wind',
+               'root_resistance', 'root_model'}
     if set(inputs) - allowed:
         raise ScienceInputError('unknown_field', 'inputs', 'Сценарий содержит неподдержанное поле.')
     if inputs.get('section_model') != 'healthy_solid_circular':
@@ -154,6 +157,10 @@ def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
     strength = _parameter(inputs.get('effective_mor'), 'effective_mor', 'Pa')
     value = _moment(diameter, strength)
     comparison = wind_load = critical = root_capacity = None
+    estimate = None
+    if 'root_model' in inputs and ('critical_wind' not in inputs or 'root_resistance' in inputs):
+        raise ScienceInputError('invalid_root_setup', 'root_model',
+                                'Выберите пороги и только один способ задания закрепления.')
     if 'critical_wind' in inputs:
         settings = inputs['critical_wind']
         if (not isinstance(settings, dict) or set(settings) != {'method_id', 'include_report_wind'}
@@ -181,7 +188,26 @@ def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
             raise ScienceInputError('missing_report_wind', 'weather', 'Не задан ветер из отчёта.')
         wind_load = _wind_load(wind_source, height, drag, value)
         if 'critical_wind' in inputs:
+            if 'root_model' in inputs:
+                for case in ('ordinary', 'gust'):
+                    load = wind_load.get(case)
+                    if load and not math.isfinite(load['force_n'] * wind_load['crown_center_height_m']):
+                        raise ScienceInputError('numerical_domain', 'root_model',
+                                                'Нагрузка у земли вне численного диапазона.')
+                try:
+                    estimate = conifer_example(inputs['root_model'], wind_source.get('tree_height_m'))
+                except ValueError as exc:
+                    raise ScienceInputError('invalid_root_model', 'root_model', str(exc)) from exc
+                if (estimate['tree_height_m'] + 1e-8 <
+                        wind_load['crown_base_height_m'] + wind_load['crown_height_m']):
+                    raise ScienceInputError('invalid_root_model', 'root_model',
+                                            'Крона не должна выходить за высоту дерева.')
+                root_capacity = estimate['moment_nm']
             critical = _critical_speeds(wind_load, value, root_capacity)
+            if estimate is not None:
+                delta = critical['uprooting_m_s'] - critical['stem_break_m_s']
+                critical['lower_threshold'] = ('within_0.01' if abs(delta) < 0.01
+                                               else 'stem_break' if delta > 0 else 'uprooting')
     elif 'section_height' in inputs or 'applied_moment' in inputs:
         height = _parameter(inputs.get('section_height'), 'section_height', 'm', allow_zero=True)
         load = _parameter(inputs.get('applied_moment'), 'applied_moment', 'N m')
@@ -216,13 +242,16 @@ def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
         'beta_kg_s': None,
         'critical_wind_m_s': None,
         'root_capacity_nm': root_capacity,
+        **({'root_estimate': estimate} if estimate is not None else {}),
         **({'critical_wind': critical} if critical is not None else {}),
         'annual_failure_probability': None,
         'source_doi': '10.1016/j.envsoft.2015.01.016',
         'limitations': [
             'Условные скорости у кроны при постоянных площади и Cd, без динамики и экранирования.',
             'Порог слома относится к одному здоровому сечению. Скрытые дефекты не учтены.',
-            'Для вывала нужен отдельный предельный момент закрепления у поверхности земли.',
+            ('Вывал оценён по зарубежной лесной модели. Условия участка и корни не проверены.'
+             if estimate is not None else
+             'Для вывала нужен отдельный предельный момент закрепления у поверхности земли.'),
             'Это сценарий без полевой проверки. Безопасность дерева по нему установить нельзя.',
         ] if critical is not None else [
             'Результат относится только к одному заданному круглому сечению и effective MOR.',
