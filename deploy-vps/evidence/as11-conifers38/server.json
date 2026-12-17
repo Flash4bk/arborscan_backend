@@ -1,0 +1,38 @@
+{
+  "previous_image": "sha256:cfc1c3e76b327e062e98e998c91c444a9c3bbd03ad9157948480fd028aa3ae80",
+  "deployed_image": "sha256:bd85d89dd239ae824c6663f422b2036d0a908a15d97431f592dd740ea059efc9",
+  "source_commit_for_overlay": "bdff9d23af1a2df5752fb2af2a9897660d676f85",
+  "overlay_label_sha256": "03dc80ffef403dd469236ecb24a9df2257884dd180f539f10f27cde467ba68d9",
+  "source_hash_kind": "LF, final seven files including v37 dependencies. Only three Python files changed.",
+  "files": {
+    "arborscan_science/section.py": "37788dac73dd2d5ff056dae996f7a5687675f785a251e7d6ccda3263f8db6455",
+    "arborscan_v4/environment_api.py": "a1f6f84461d5f8b0ecd8f11544daeb4560102975be7b67aa97f98ef1b3f18b7a",
+    "arborscan_v4/environment_snapshot.py": "489f931893dfee4a3242f2ca867b8a33f73839eb980dd417df7b8602d8bb2ac2",
+    "arborscan_v4/reference_geometry.py": "9f5f1270003901587fa41fd3cd5a3e17ef68190e289797236ca5da9a84b7c785",
+    "arborscan_v4/science_api.py": "2c0748b317a1ae4e5ddff469ad8d4689dd9e11c1e0605c2763e159d073ca6b87",
+    "arborscan_v4/report_history.py": "8f5c76ce9e989a34006f7258f772e442ad504e74c6f6cf6532456d8ac78616d2",
+    "arborscan_science/anchorage.py": "f291e7e0b7eb768e6835c3be20ad1c4598132c141ab55d3669bd1ef07d4281b6"
+  },
+  "runtime_index_sha256": "11c3092ab3dbf18477953e9441ebc9c093517d6b342074850f5a3c7af0821760",
+  "pre_update_backup": "20261217T181732Z",
+  "old_image_retained": true,
+  "other_containers_unchanged": true,
+  "public_https": {
+    "v3_health": 200,
+    "v4_health": 200,
+    "unauthenticated_capabilities": 401,
+    "unauthenticated_section_capacity": 401
+  },
+  "live_container": {
+    "verified_utc": "2026-12-17T18:23:29Z",
+    "healthy": true,
+    "restart_count": 0,
+    "history_ready": true,
+    "root_model_method": "conifer_anchorage_v1",
+    "critical_wind_method": "static_crown_thresholds_v1",
+    "field_validated": false,
+    "synthetic_cases": 5,
+    "legacy_wind_checked": true,
+    "device_tested": false
+  }
+}
