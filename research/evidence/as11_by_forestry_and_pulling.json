@@ -1,0 +1,513 @@
+{
+  "version": 1,
+  "as_of": "2026-12-17",
+  "status": "research_only",
+  "automatic_use": false,
+  "field_validated_in_belarus": false,
+  "sources": {
+    "BY84": {
+      "citation": "Правила отвода и таксации лесосек. Минлесхоз Беларуси, 26.12.2016 № 84, гл. 4, пп. 21–23",
+      "url": "https://faolex.fao.org/docs/pdf/blr163288.pdf#page=6"
+    },
+    "BY84ed": {
+      "citation": "Карточка редакции правил с изменениями по 09.01.2024 № 8",
+      "url": "https://base.spinform.ru/show_doc.fwx?rgn=93760"
+    },
+    "BY17": {
+      "citation": "Багинский, Катков, Усс, 2017, с. 54–63, табл. 5",
+      "url": "https://doi.org/10.15372/SJFS20170604"
+    },
+    "BY19": {
+      "citation": "Летапіс беларускага друку, 2019, № 12, запись 9584. Библиографическая карточка",
+      "url": "https://files.knihi.com/Knihi/Biblijahrafija/Letapis_bielaruskaha_druku.pdf.zip/2019_12.pdf#page=74"
+    },
+    "BY92": {
+      "citation": "Приказ Минлесхоза от 18.03.1992 № 15, приложение 9, PDF с. 78–79. Утратил силу",
+      "url": "https://faolex.fao.org/docs/pdf/blr65609.pdf#page=78"
+    },
+    "BY07": {
+      "citation": "Постановление Минлесхоза от 21.06.2007 № 20 об отмене приказов",
+      "url": "https://pravo.levonevsky.org/bazaby09/sbor12/text12280.htm"
+    },
+    "LV17": {
+      "citation": "Daugaviete et al., Silava, 2017, с. 53, ф. 5, табл. 3",
+      "url": "https://magic-h2020.eu/download/28/scientific-publications/3053/daugaviete_et_al_2017_plantaciju_mezi.pdf#page=53"
+    },
+    "FI07": {
+      "citation": "Lundström et al., 2007, табл. 4, финские опыты Peltola et al.",
+      "url": "https://doi.org/10.1093/treephys/27.9.1217"
+    },
+    "PL12": {
+      "citation": "Kałuża, 2012, с. 138–139, разд. 3–5 и рис. 1. DOI 10.2478/v10111-012-0013-5",
+      "url": "https://www.ibles.pl/wp-content/uploads/2023/05/kaluza12-2-5.pdf#page=3"
+    },
+    "LV20": {
+      "citation": "Испытания ели, Латвия, табл. 1 и 2, колонки Uproot",
+      "url": "https://www.mdpi.com/1999-4907/11/4/416"
+    },
+    "LV21B": {
+      "citation": "Берёза повислая, Латвия, табл. 1 и 2, N, BBM_SF и Stem Breakage",
+      "url": "https://www.mdpi.com/1999-4907/12/1/21"
+    },
+    "LV21A": {
+      "citation": "Осина, Латвия, разд. 2–3, рис. 3",
+      "url": "https://www.mdpi.com/1999-4907/12/1/32"
+    },
+    "GB25": {
+      "citation": "Данди, Шотландия, Forests 16, 1780, табл. 1 и 3. DOI 10.3390/f16121780",
+      "url": "https://discovery.dundee.ac.uk/ws/files/159288899/forests-16-01780.pdf#page=13"
+    },
+    "CA24": {
+      "citation": "Липа и клён в Квебеке, разд. 2 и 3.1",
+      "url": "https://www.mdpi.com/1999-4907/15/6/1041"
+    },
+    "DE13": {
+      "citation": "Detter, Rust, Jahrbuch der Baumpflege 2013, с. 96–97, рис. 10",
+      "url": "https://wp.arbosafe.com/wp-content/uploads/2025/05/detter_rust-zugversuche_JdB-2013_S_87_-_100.pdf#page=10"
+    },
+    "IT03": {
+      "citation": "Karrenberg et al., 2003, табл. 1, вертикальное выдёргивание",
+      "url": "https://besjournals.onlinelibrary.wiley.com/doi/10.1046/j.1365-2435.2003.00709.x"
+    },
+    "DET23": {
+      "citation": "Detter et al., 2023, разд. 2, табл. 1 и условия доступа",
+      "url": "https://www.mdpi.com/1999-4907/14/3/533"
+    },
+    "IEFC": {
+      "citation": "IEFC, международная база испытаний на вывал",
+      "url": "https://www.plantedforests.org/worldwide-tree-pulling-database-hosted-by-iefc/"
+    },
+    "BYint": {
+      "citation": "Бурак и Усс, таблицы для рубок промежуточного пользования, с. 1 PDF",
+      "url": "https://cyberleninka.ru/article/n/k-voprosu-primeneniya-sortimentnyh-tablits-dlya-materialnoy-otsenki-drevesiny-zagotavlivaemoy-pri-provedenii-rubok-promezhutochnogo.pdf#page=1"
+    }
+  },
+  "belarus": {
+    "handbook": {
+      "source": "BY19",
+      "isbn": "978-985-90317-6-2",
+      "verified": "bibliography_only"
+    },
+    "assortment_sample_sizes": {
+      "BY17": {
+        "pine": 1015,
+        "tapped_pine": 600,
+        "spruce": 811
+      },
+      "BYint": {
+        "pine": 2738,
+        "spruce": 2264
+      }
+    },
+    "historical_check": {
+      "source": "BY92",
+      "repealed_by": "BY07",
+      "basis": "m3_over_bark_per_100_small_stems",
+      "rows": [
+        {
+          "species": "Pinus sylvestris",
+          "dbh_cm": 10,
+          "height_m": 8,
+          "m3_per_100": 3.657
+        },
+        {
+          "species": "Pinus sylvestris",
+          "dbh_cm": 12,
+          "height_m": 8,
+          "m3_per_100": 5.266
+        },
+        {
+          "species": "Pinus sylvestris",
+          "dbh_cm": 10,
+          "height_m": 9,
+          "m3_per_100": 3.994
+        },
+        {
+          "species": "Pinus sylvestris",
+          "dbh_cm": 12,
+          "height_m": 9,
+          "m3_per_100": 5.751
+        },
+        {
+          "species": "Pinus sylvestris",
+          "dbh_cm": 10,
+          "height_m": 10,
+          "m3_per_100": 4.328
+        },
+        {
+          "species": "Pinus sylvestris",
+          "dbh_cm": 12,
+          "height_m": 10,
+          "m3_per_100": 6.232
+        },
+        {
+          "species": "Picea abies",
+          "dbh_cm": 10,
+          "height_m": 8,
+          "m3_per_100": 3.726
+        },
+        {
+          "species": "Picea abies",
+          "dbh_cm": 12,
+          "height_m": 8,
+          "m3_per_100": 5.365
+        },
+        {
+          "species": "Picea abies",
+          "dbh_cm": 10,
+          "height_m": 9,
+          "m3_per_100": 4.058
+        },
+        {
+          "species": "Picea abies",
+          "dbh_cm": 12,
+          "height_m": 9,
+          "m3_per_100": 5.843
+        },
+        {
+          "species": "Picea abies",
+          "dbh_cm": 10,
+          "height_m": 10,
+          "m3_per_100": 4.39
+        },
+        {
+          "species": "Picea abies",
+          "dbh_cm": 12,
+          "height_m": 10,
+          "m3_per_100": 6.322
+        }
+      ]
+    },
+    "alder": {
+      "source": "BYint",
+      "locator": "табл. 2, сверить исходное описание замеров и коры",
+      "species": "Alnus glutinosa",
+      "outcome": "stem_volume_only",
+      "trees": [
+        {
+          "id": 1,
+          "height_m": 16.5,
+          "dbh_cm": 10.7,
+          "volume_m3": 0.0732
+        },
+        {
+          "id": 2,
+          "height_m": 12.7,
+          "dbh_cm": 7.7,
+          "volume_m3": 0.031
+        },
+        {
+          "id": 3,
+          "height_m": 23,
+          "dbh_cm": 16.6,
+          "volume_m3": 0.2265
+        },
+        {
+          "id": 4,
+          "height_m": 14.3,
+          "dbh_cm": 9.8,
+          "volume_m3": 0.0529
+        },
+        {
+          "id": 5,
+          "height_m": 13.6,
+          "dbh_cm": 6.2,
+          "volume_m3": 0.0484
+        },
+        {
+          "id": 6,
+          "height_m": 20,
+          "dbh_cm": 11.9,
+          "volume_m3": 0.1065
+        },
+        {
+          "id": 7,
+          "height_m": 19.8,
+          "dbh_cm": 17.6,
+          "volume_m3": 0.2348
+        },
+        {
+          "id": 8,
+          "height_m": 21.9,
+          "dbh_cm": 16.6,
+          "volume_m3": 0.2292
+        },
+        {
+          "id": 9,
+          "height_m": 18,
+          "dbh_cm": 12,
+          "volume_m3": 0.1128
+        },
+        {
+          "id": 10,
+          "height_m": 10.9,
+          "dbh_cm": 8,
+          "volume_m3": 0.0282
+        }
+      ]
+    }
+  },
+  "polish_power_fits": {
+    "source": "PL12",
+    "formula": "M_kNm = a * (dbh_cm / 100) ** exponent",
+    "observed_ranges_from": "section 4; alder upper bound in text differs from graph",
+    "rows": [
+      {
+        "species": "Pinus sylvestris",
+        "n": 30,
+        "site": "Sama",
+        "dbh_cm": [
+          12,
+          43
+        ],
+        "height_m": [
+          15,
+          30
+        ],
+        "a": 1072.2,
+        "exponent": 2.1616,
+        "r": 0.926
+      },
+      {
+        "species": "Quercus robur",
+        "n": 31,
+        "site": "Jaszkowo",
+        "dbh_cm": [
+          10,
+          32
+        ],
+        "height_m": [
+          6,
+          23
+        ],
+        "a": 839.6,
+        "exponent": 1.463,
+        "r": 0.813
+      },
+      {
+        "species": "Alnus glutinosa",
+        "n": 42,
+        "site": "Warta, Częstochowa",
+        "dbh_cm": [
+          7,
+          43
+        ],
+        "height_m": [
+          6,
+          16
+        ],
+        "a": 529.96,
+        "exponent": 1.6769,
+        "r": 0.869
+      }
+    ]
+  },
+  "spruce": {
+    "source": "LV20",
+    "species": "Picea abies",
+    "study_n": 77,
+    "subset": "uprooting only; peat and fine sand combined",
+    "groups": [
+      {
+        "root_rot": true,
+        "mean_dbh_cm": 31.6,
+        "mean_peak_knm": 62.4,
+        "sd_peak_knm": 31.4
+      },
+      {
+        "root_rot": false,
+        "mean_dbh_cm": 32.1,
+        "mean_peak_knm": 74.4,
+        "sd_peak_knm": 26.1
+      }
+    ]
+  },
+  "birch": {
+    "source": "LV21B",
+    "species": "Betula pendula",
+    "scope": "site means, BBM_SF includes stem failures where breaks > 0",
+    "sites": [
+      {
+        "site": 1,
+        "site_class": "dry",
+        "n": 5,
+        "mean_dbh_cm": 21.4,
+        "mean_height_m": 21.2,
+        "mean_bbm_sf_knm": 28.14,
+        "sd_bbm_sf_knm": 8.59,
+        "breaks": 0
+      },
+      {
+        "site": 2,
+        "site_class": "dry",
+        "n": 4,
+        "mean_dbh_cm": 25.9,
+        "mean_height_m": 24.5,
+        "mean_bbm_sf_knm": 43.57,
+        "sd_bbm_sf_knm": 8.84,
+        "breaks": 0
+      },
+      {
+        "site": 3,
+        "site_class": "dry",
+        "n": 5,
+        "mean_dbh_cm": 18.7,
+        "mean_height_m": 21.6,
+        "mean_bbm_sf_knm": 24.18,
+        "sd_bbm_sf_knm": 8.4,
+        "breaks": 1
+      },
+      {
+        "site": 4,
+        "site_class": "dry",
+        "n": 5,
+        "mean_dbh_cm": 21.1,
+        "mean_height_m": 24.4,
+        "mean_bbm_sf_knm": 34.3,
+        "sd_bbm_sf_knm": 13.56,
+        "breaks": 0
+      },
+      {
+        "site": 5,
+        "site_class": "dry",
+        "n": 5,
+        "mean_dbh_cm": 20.6,
+        "mean_height_m": 22.5,
+        "mean_bbm_sf_knm": 25.65,
+        "sd_bbm_sf_knm": 7.91,
+        "breaks": 0
+      },
+      {
+        "site": 6,
+        "site_class": "dry",
+        "n": 5,
+        "mean_dbh_cm": 21.3,
+        "mean_height_m": 22,
+        "mean_bbm_sf_knm": 29.78,
+        "sd_bbm_sf_knm": 14.12,
+        "breaks": 0
+      },
+      {
+        "site": 7,
+        "site_class": "dry",
+        "n": 10,
+        "mean_dbh_cm": 25.7,
+        "mean_height_m": 29.2,
+        "mean_bbm_sf_knm": 55.99,
+        "sd_bbm_sf_knm": 21.79,
+        "breaks": 1
+      },
+      {
+        "site": 8,
+        "site_class": "periodically_waterlogged",
+        "n": 6,
+        "mean_dbh_cm": 25.3,
+        "mean_height_m": 24.6,
+        "mean_bbm_sf_knm": 37.11,
+        "sd_bbm_sf_knm": 12.33,
+        "breaks": 0
+      },
+      {
+        "site": 9,
+        "site_class": "periodically_waterlogged",
+        "n": 3,
+        "mean_dbh_cm": 19.9,
+        "mean_height_m": 18.5,
+        "mean_bbm_sf_knm": 21.77,
+        "sd_bbm_sf_knm": 5.67,
+        "breaks": 2
+      },
+      {
+        "site": 10,
+        "site_class": "periodically_waterlogged",
+        "n": 4,
+        "mean_dbh_cm": 19,
+        "mean_height_m": 20.7,
+        "mean_bbm_sf_knm": 29.31,
+        "sd_bbm_sf_knm": 10.97,
+        "breaks": 1
+      },
+      {
+        "site": 11,
+        "site_class": "periodically_waterlogged",
+        "n": 9,
+        "mean_dbh_cm": 18.7,
+        "mean_height_m": 21.3,
+        "mean_bbm_sf_knm": 26.2,
+        "sd_bbm_sf_knm": 5.3,
+        "breaks": 4
+      },
+      {
+        "site": 12,
+        "site_class": "periodically_waterlogged",
+        "n": 10,
+        "mean_dbh_cm": 17.7,
+        "mean_height_m": 21.2,
+        "mean_bbm_sf_knm": 24.45,
+        "sd_bbm_sf_knm": 10.52,
+        "breaks": 0
+      }
+    ]
+  },
+  "maple": {
+    "source": "GB25",
+    "species": "Acer platanoides",
+    "outcome": "uprooting",
+    "trees": [
+      {
+        "id": 433,
+        "dbh_cm": 23.2,
+        "height_m": 13.5,
+        "direction": "N",
+        "peak_knm": 45.5,
+        "angle_deg": 2.61
+      },
+      {
+        "id": 434,
+        "dbh_cm": 27.1,
+        "height_m": 13.2,
+        "direction": "W",
+        "peak_knm": 53.5,
+        "angle_deg": 2.93
+      }
+    ]
+  },
+  "ash": {
+    "source": "DET23",
+    "species": "Fraxinus excelsior",
+    "n": 48,
+    "mean_dbh_cm": 34,
+    "mean_height_m": 25,
+    "individual_moments_obtained": false
+  },
+  "lime": {
+    "source": "CA24",
+    "species": "Tilia cordata",
+    "n": 14,
+    "mean_dbh_cm": 31,
+    "mean_height_m": 12,
+    "max_protocol_tilt_deg": 0.25,
+    "destructive": false,
+    "additional_failure_graph": "DE13"
+  },
+  "aspen": {
+    "source": "LV21A",
+    "species": "Populus tremula",
+    "n": 10,
+    "mean_root_plate_depth_m": 0.8,
+    "peak_knm": null
+  },
+  "poplar": {
+    "source": "IT03",
+    "species": "Populus nigra",
+    "test": "vertical_pull_saplings",
+    "table_n": 35,
+    "methods_n": 36,
+    "geometric_mean_force_n": 475,
+    "one_se_interval_n": [
+      436,
+      517
+    ],
+    "peak_knm": null
+  }
+}
