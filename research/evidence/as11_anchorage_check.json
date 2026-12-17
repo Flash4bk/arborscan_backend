@@ -1,0 +1,66 @@
+{
+  "scope": "Coverage metadata only. Published regressions on synthetic inputs. No Belarus calibration.",
+  "forestgales_2_5": {
+    "SP": {
+      "sha256": "be60f8b8cec31061ea2589cd20be768db84bdffb9b01683c0f55d3931943817b",
+      "cells_with_positive_maximum": [
+        "A_shallow",
+        "A_deep"
+      ],
+      "cells_examined": 8
+    },
+    "NS": {
+      "sha256": "cc6c1ce7932db68f6b5c9a13497c0f103367d0353a9c0f4085e6778437264bfd",
+      "cells_with_positive_maximum": [
+        "A_shallow",
+        "A_deep",
+        "B_shallow"
+      ],
+      "cells_examined": 8
+    },
+    "BE": {
+      "sha256": "010ca2221bf359dbda8a61307da868381636773654a952caabc68a8d84b06f1b",
+      "cells_with_positive_maximum": [
+        "A_shallow"
+      ],
+      "cells_examined": 8
+    },
+    "BN": {
+      "sha256": "86e94caa17cda8f727968c1e8c58fd908acfd43e1998c57c81357cd186af9022",
+      "cells_with_positive_maximum": [
+        "A_shallow"
+      ],
+      "cells_examined": 8
+    }
+  },
+  "source": "https://doi.org/10.1093/treephys/27.9.1217",
+  "independent_examples": [
+    {
+      "study": "FI_table4",
+      "species": "Pinus sylvestris",
+      "dbh_m": 0.2,
+      "height_m": 20,
+      "assumed_stem_mass_kg": 220,
+      "by_mass_nm": 28600.0,
+      "by_dimensions_nm": 28800.0
+    },
+    {
+      "study": "FI_table4",
+      "species": "Picea abies",
+      "dbh_m": 0.2,
+      "height_m": 20,
+      "assumed_stem_mass_kg": 220,
+      "by_mass_nm": 24200.0,
+      "by_dimensions_nm": 26400.0
+    },
+    {
+      "study": "CH_table1",
+      "species": "Picea abies",
+      "dbh_m": 0.4,
+      "height_m": 30,
+      "assumed_stem_mass_kg": 1200,
+      "by_mass_nm": 194400.0,
+      "by_dimensions_nm": 201120.0
+    }
+  ]
+}

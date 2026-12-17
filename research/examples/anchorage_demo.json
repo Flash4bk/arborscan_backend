@@ -1,0 +1,41 @@
+{
+  "tree": {
+    "region": "DEMO",
+    "species": "Synthetic conifer",
+    "site": "forest_interior",
+    "soil": "A",
+    "ground_state": "unfrozen",
+    "direction_class": "test_axis",
+    "survey_source": "Synthetic measurements only",
+    "species_confirmed": true,
+    "dbh_field_verified": true,
+    "site_verified": true,
+    "root_condition": "assessed_intact",
+    "dbh_m": 0.2,
+    "height_m": 15,
+    "rootable_depth_cm": 80
+  },
+  "profiles": [
+    {
+      "id": "DEMO-ONLY-v1",
+      "source": "Synthetic parameters. No field calibration",
+      "region": "DEMO",
+      "species": "Synthetic conifer",
+      "site": "forest_interior",
+      "soil": "A",
+      "ground_state": "unfrozen",
+      "direction_class": "test_axis",
+      "depth": "deep",
+      "basis": "whole_green_stem_over_bark",
+      "min_dbh_m": 0.15,
+      "max_dbh_m": 0.3,
+      "min_height_m": 10,
+      "max_height_m": 20,
+      "min_mass_kg": 50,
+      "max_mass_kg": 500,
+      "form_factor": 0.5,
+      "fresh_density_kg_m3": 800,
+      "creg_nm_kg": 100
+    }
+  ]
+}
