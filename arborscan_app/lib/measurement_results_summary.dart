@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'geometry_report.dart';
+import 'science_section.dart';
 import 'report_export_data.dart';
 
 /// Presents the selected frozen version; never runs inference or metric math.
@@ -102,11 +103,14 @@ class MeasurementResultsSummary extends StatelessWidget {
             label: 'Коэффициент β (кг/с)',
             value: 'не рассчитан',
           ),
-          const _SummaryRow(
-            key: ValueKey('measurement-summary-critical-wind'),
-            label: 'Критическая скорость ветра (м/с)',
-            value: 'не рассчитана',
-          ),
+          if (SectionScienceResult.parse(snapshot['science_result'])
+                  ?.thresholds ==
+              null)
+            const _SummaryRow(
+              key: ValueKey('measurement-summary-critical-wind'),
+              label: 'Критическая скорость ветра (м/с)',
+              value: 'не рассчитана',
+            ),
           const _SummaryRow(
             key: ValueKey('measurement-summary-damage-probability'),
             label: 'Вероятность повреждения',
@@ -128,7 +132,7 @@ class MeasurementResultsSummary extends StatelessWidget {
               ),
               SizedBox(height: 8),
               Text(
-                'Для критического ветра нужны параметры материала, корней и основания, ветровая нагрузка и проверенная модель разрушения или опрокидывания.',
+                'Сценарные пороги доступны в расчёте сечения по фото с эталоном. Для слома нужны параметры сечения и кроны. Для вывала нужны данные о состоянии корней и основания, включая предельный момент закрепления в грунте.',
               ),
               SizedBox(height: 8),
               Text(

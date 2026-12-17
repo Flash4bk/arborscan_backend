@@ -1,5 +1,7 @@
-/// Contract of one explicit server-calculated section scenario. No mechanical
-/// calculation, species lookup or photo-derived strength is performed here.
+// Server results only. Check consistency before showing the saved scenario.
+import 'dart:math' as math;
+
+const criticalWindMethodId = 'static_crown_thresholds_v1';
 const sectionMethodId = 'healthy_circular_section_mor_v1';
 const sectionWindMethodId = 'reference_crown_ellipse_drag_v1';
 bool sectionVersionId(dynamic value) =>
@@ -56,19 +58,38 @@ Map<String, dynamic> sectionInputs(Map<String, dynamic> form) {
     }
   }
   final reportWind = form['use_report_wind'] == true;
+  final critical = form['calculate_critical'] == true;
+  final root = critical && form['include_root'] == true;
+  if (root && !sectionOrigins.containsKey(form['root_origin'])) {
+    throw const FormatException(
+        'Укажите происхождение момента закрепления корней.');
+  }
   final compare = !reportWind &&
+      !critical &&
       ['load_text', 'load_source']
           .any((key) => '${form[key] ?? ''}'.trim().isNotEmpty);
   return {
     'schema_version': 1,
-    if (reportWind || compare)
+    if (critical)
+      'critical_wind': {
+        'method_id': criticalWindMethodId,
+        'include_report_wind': reportWind
+      },
+    if (root)
+      'root_resistance': {
+        'value': number('root_moment_text'),
+        'unit': 'N m',
+        'origin': form['root_origin'],
+        'source': source('root_source', 512)
+      },
+    if (reportWind || critical || compare)
       'section_height': {
         'value': number('section_height_text', allowZero: true),
         'unit': 'm',
         'origin': 'scenario_assumption',
         'source': 'Высота сечения, заданная пользователем',
       },
-    if (reportWind)
+    if (reportWind || critical)
       'wind_drag_coefficient': {
         'value': number('wind_drag_text'),
         'unit': '1',
@@ -124,9 +145,26 @@ class SectionScienceResult {
       ? Map<String, dynamic>.from(raw['load_comparison'] as Map)
       : null;
 
+  Map? get thresholds => raw['critical_wind'] as Map?;
+  static String _speed(num speed) =>
+      speed < 0.01 ? speed.toStringAsPrecision(3) : speed.toStringAsFixed(2);
+  List<String> get thresholdLines {
+    final t = thresholds;
+    if (t == null) return const [];
+    final root = t['uprooting_m_s'];
+    return [
+      'Условные пороги скорости у кроны по статической модели',
+      'Слом выбранного сечения — ${_speed(t['stem_break_m_s'])} м/с.',
+      if (root == null)
+        'Вывал не рассчитан. Нужен предельный момент закрепления корней в грунте.'
+      else
+        'Вывал при заданном закреплении — ${_speed(root)} м/с.',
+    ];
+  }
+
   List<String> get windSummaries {
     final wind = raw['wind_load'];
-    if (wind is! Map) return const [];
+    if (wind is! Map || wind['weather'] == null) return const [];
     String summary(String label, Map item) {
       final ratio = item['capacity_to_load_ratio'];
       final comparison = ratio is num
@@ -160,6 +198,8 @@ class SectionScienceResult {
     final height = inputs['section_height'];
     final cd = inputs['wind_drag_coefficient'];
     final weather = value['weather'];
+    final noWeather = inputs['critical_wind'] is Map &&
+        inputs['critical_wind']['include_report_wind'] == false;
     if (height is! Map ||
         height['unit'] != 'm' ||
         !nonnegative(height['value']) ||
@@ -168,13 +208,17 @@ class SectionScienceResult {
         !positive(cd['value']) ||
         value['section_height_m'] != height['value'] ||
         value['drag_coefficient'] != cd['value'] ||
-        weather is! Map ||
-        (weather['source'] != 'OpenWeather' &&
-            !(weather['source'] == 'Open-Meteo' &&
-                weather['kind'] == 'historical')) ||
-        !['historical', 'current'].contains(weather['kind']) ||
-        weather['data_at'] is! String ||
-        DateTime.tryParse(weather['data_at']) == null ||
+        (noWeather
+            ? (weather != null ||
+                value['ordinary'] != null ||
+                value['gust'] != null)
+            : (weather is! Map ||
+                (weather['source'] != 'OpenWeather' &&
+                    !(weather['source'] == 'Open-Meteo' &&
+                        weather['kind'] == 'historical')) ||
+                !['historical', 'current'].contains(weather['kind']) ||
+                weather['data_at'] is! String ||
+                DateTime.tryParse(weather['data_at']) == null)) ||
         !nonnegative(value['crown_base_height_m']) ||
         ![
           'crown_width_m',
@@ -219,7 +263,7 @@ class SectionScienceResult {
       }
       hasCase = true;
     }
-    return hasCase;
+    return hasCase || noWeather;
   }
 
   static SectionScienceResult? parse(dynamic value) {
@@ -270,6 +314,76 @@ class SectionScienceResult {
     for (final key in ['result_id', 'source_version_id']) {
       if (!sectionVersionId(map[key])) return null;
     }
+    final settings = inputs['critical_wind'];
+    final limits = map['critical_wind'];
+    final root = inputs['root_resistance'];
+    final wind = map['wind_load'];
+    if (inputs.containsKey('critical_wind') ||
+        map.containsKey('critical_wind') ||
+        inputs.containsKey('root_resistance') ||
+        map['root_capacity_nm'] != null) {
+      if (settings is! Map ||
+          settings['method_id'] != criticalWindMethodId ||
+          settings['include_report_wind'] is! bool ||
+          limits is! Map ||
+          limits['method_id'] != criticalWindMethodId ||
+          wind is! Map ||
+          !_validWind(wind, inputs, capacity) ||
+          limits['root_lever_arm_m'] != wind['crown_center_height_m'] ||
+          !limits.containsKey('uprooting_m_s') ||
+          wind['air_density_kg_m3'] != 1.2) {
+        return null;
+      }
+      final area = math.pi /
+          4 *
+          (wind['crown_width_m'] as num) *
+          (wind['crown_height_m'] as num);
+      final scale = 0.5 *
+          (wind['air_density_kg_m3'] as num) *
+          (wind['drag_coefficient'] as num) *
+          area;
+      bool matches(num x, num y) =>
+          x.isFinite && y.isFinite && y > 0 && (x / y - 1).abs() <= 1e-10;
+      bool balanced(dynamic speed, num arm, num resistance) =>
+          speed is num &&
+          speed.isFinite &&
+          speed > 0 &&
+          matches(scale * arm * speed * speed, resistance);
+      for (final name in ['ordinary', 'gust']) {
+        final item = wind[name];
+        if (item is Map && item['speed_m_s'] != 0) {
+          final speed = item['speed_m_s'] as num;
+          if (!matches(item['force_n'], scale * speed * speed)) return null;
+        }
+      }
+      final d = inputs['diameter']['value'] as num;
+      if (!matches(wind['projected_crown_area_m2'], area) ||
+          !matches(
+              capacity,
+              math.pi /
+                  32 *
+                  d *
+                  d *
+                  d *
+                  (inputs['effective_mor']['value'] as num)) ||
+          !balanced(limits['stem_break_m_s'], wind['lever_arm_m'], capacity)) {
+        return null;
+      }
+      if (!inputs.containsKey('root_resistance')) {
+        if (limits['uprooting_m_s'] != null ||
+            map['root_capacity_nm'] != null ||
+            limits['uprooting_status'] != 'missing_root_resistance') {
+          return null;
+        }
+      } else if (!parameter(root, 'N m') ||
+          !sectionOrigins.containsKey(root['origin']) ||
+          limits['uprooting_status'] != 'scenario' ||
+          map['root_capacity_nm'] != root['value'] ||
+          !balanced(limits['uprooting_m_s'], wind['crown_center_height_m'],
+              root['value'])) {
+        return null;
+      }
+    }
     final comparison = map['load_comparison'];
     if (map['wind_load'] != null ||
         inputs.containsKey('wind_drag_coefficient')) {
@@ -309,6 +423,7 @@ class SectionScienceResult {
   List<String> get lines => [
         'Расчётный предельный момент заданного сечения: ${capacityNm.toStringAsFixed(2)} Н·м.',
         ...windSummaries,
+        ...thresholdLines,
         ...detailLines,
       ];
 
@@ -325,11 +440,18 @@ class SectionScienceResult {
         'Высота сечения: ${wind['section_height_m']} м. Центр проекции кроны: ${(wind['crown_center_height_m'] as num).toStringAsFixed(2)} м. '
             'Плечо: ${(wind['lever_arm_m'] as num).toStringAsFixed(2)} м.',
         'Плотность воздуха принята ${wind['air_density_kg_m3']} кг/м³. Коэффициент сопротивления Cd задан: ${wind['drag_coefficient']}.',
-        'Ветер: ${wind['weather']['source']}, ${wind['weather']['kind'] == 'historical' ? 'архив' : 'текущий снимок'}, '
-            '${wind['weather']['data_at']}${wind['weather']['wind_direction_deg'] == null ? '' : ', направление ${wind['weather']['wind_direction_deg']}°'}.',
-        if (wind['weather']['request_at'] != null)
-          'Время запроса погоды: ${wind['weather']['request_at']}.',
-        'Допущения: фото показывает проекцию поперёк потока, ветер из отчёта принят за ветер у открытой кроны. '
+        if (wind['weather'] != null) ...[
+          'Ветер: ${wind['weather']['source']}, ${wind['weather']['kind'] == 'historical' ? 'архив' : 'текущий снимок'}, '
+              '${wind['weather']['data_at']}${wind['weather']['wind_direction_deg'] == null ? '' : ', направление ${wind['weather']['wind_direction_deg']}°'}.',
+          if (wind['weather']['request_at'] != null)
+            'Время запроса погоды: ${wind['weather']['request_at']}.',
+        ],
+        if (thresholds != null) ...[
+          'Порог определяется равенством момента ветра и заданного сопротивления. Площадь и Cd постоянны. Это скорость у кроны, без пересчёта к высоте 10 м.',
+          if (inputs['root_resistance'] case final Map root)
+            'Момент закрепления ${root['value']} Н·м. Плечо от земли ${(wind['crown_center_height_m'] as num).toStringAsFixed(2)} м. ${sectionOrigins[root['origin']]}. Источник — ${root['source']}.',
+        ],
+        'Допущения: фото показывает проекцию поперёк потока, скорость отнесена к открытой кроне. '
             'Сила приложена к центру проекции. Вклад ствола, экранирование и динамический отклик не учтены.',
       ],
       if (load != null) ...[
@@ -338,7 +460,7 @@ class SectionScienceResult {
         'Сопротивление / заданная нагрузка: ${(load['capacity_to_load_ratio'] as num).toStringAsPrecision(4)}.',
       ],
       'Сценарий: здоровое сплошное круглое сечение; M = effective MOR × π × d³ / 32.',
-      'Это не устойчивость дерева целиком, не критический ветер, не β и не оценка безопасности.',
+      'Устойчивость дерева целиком, β и безопасность не определены.',
       'Диаметр: ${diameter['value']} м. Источник: ${diameter['source']}.',
       'Effective MOR: ${strength['value']} Па. Источник: ${strength['source']}.',
       'Определение прочности и учтённые поправки: ${inputs['strength_definition']}.',

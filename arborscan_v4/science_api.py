@@ -23,7 +23,7 @@ router = APIRouter(prefix='/v4/science', tags=['private scientific scenarios'])
 MAX_INPUT_BYTES = 12_000
 
 
-def _wind_source(snapshot):
+def _wind_source(snapshot, *, include_weather=True):
     ref = snapshot.get('reference')
     try:
         if (not isinstance(ref, dict) or ref.get('version') != 2 or
@@ -39,6 +39,9 @@ def _wind_source(snapshot):
         raise ScienceInputError('missing_crown_projection', 'reference',
                                 'В эталоне нужны ширина, низ и верх живой кроны.') from None
 
+    if not include_weather:
+        return {'crown_width_m': width, 'crown_height_m': height, 'crown_base_height_m': base,
+                'speeds_m_s': {'ordinary': None, 'gust': None}, 'weather': None}
     env = snapshot.get('environment')
     try:
         validate_environment(env)
@@ -107,7 +110,9 @@ def save_section_result(owner, source_version, result_version, inputs, store=Non
         raise HTTPException(503, 'Original photo binding is unavailable')
     try:
         if isinstance(inputs, dict) and 'wind_drag_coefficient' in inputs:
-            result = section_capacity(inputs, wind_source=_wind_source(snapshot))
+            config = inputs.get('critical_wind')
+            omit_weather = isinstance(config, dict) and config.get('include_report_wind') is False
+            result = section_capacity(inputs, wind_source=_wind_source(snapshot, include_weather=not omit_weather))
         else:
             result = section_capacity(inputs)
     except ScienceInputError as error:
@@ -141,7 +146,7 @@ def save_section_result(owner, source_version, result_version, inputs, store=Non
 def capabilities(owner=Depends(current_user)):
     ReportStore().ready()
     return {'science_version': 1, 'methods': [section.METHOD_ID], 'section_load_comparison': True,
-            'section_wind_load': True,
+            'section_wind_load': True, 'critical_wind_method': section.CRITICAL_METHOD_ID,
             'validation_status': 'scenario_software_only',
             'photo_beta_available': False, 'field_validated': False}
 

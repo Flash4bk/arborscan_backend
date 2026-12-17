@@ -142,6 +142,47 @@ class ScienceHistoryTests(unittest.TestCase):
         )
         return values
 
+    def test_thresholds_use_distinct_arms_and_preserve_both_versions(self):
+        values = self._wind_inputs(10, 15)
+        values.update(critical_wind={'method_id': 'static_crown_thresholds_v1', 'include_report_wind': True},
+                      root_resistance={'value': 20000, 'unit': 'N m', 'origin': 'scenario_assumption',
+                                       'source': 'Synthetic root restraint'})
+        original = self.store.get(OWNER, SOURCE)
+        result = self.call(values=values)['science_result']
+        limits = result['critical_wind']
+        self.assertAlmostEqual(limits['root_lever_arm_m'], 5.5)
+        self.assertAlmostEqual(result['root_capacity_nm'], 20000)
+        force_at_1 = .6 * .4 * math.pi * 9 / 4
+        self.assertAlmostEqual(limits['stem_break_m_s']**2 * force_at_1 * 4.2, math.pi / 32 * .2**3 * 50e6)
+        self.assertAlmostEqual(limits['uprooting_m_s']**2 * force_at_1 * 5.5, 20000)
+        self.assertIsNone(result['critical_wind_m_s'])
+        self.assertIsNone(result['annual_failure_probability'])
+        self.assertFalse(result['field_validated'])
+        self.assertEqual(self.store.get(OWNER, SOURCE), original)
+        self.assertEqual(DiskStore(self.store.path.parent).get(OWNER, RESULT)['snapshot']['science_result'], result)
+        self.assertEqual(self.call(values=values)['science_result'], result)
+        values['root_resistance']['value'] = 25000
+        with self.assertRaises(HTTPException) as conflict:
+            self.call(values=values)
+        self.assertEqual(conflict.exception.status_code, 409)
+
+    def test_threshold_without_weather_or_root_does_not_invent_either(self):
+        values = self._wind_inputs(None, None)
+        values['critical_wind'] = {'method_id': 'static_crown_thresholds_v1', 'include_report_wind': False}
+        result = self.call(values=values)['science_result']
+        self.assertGreater(result['critical_wind']['stem_break_m_s'], 0)
+        self.assertIsNone(result['critical_wind']['uprooting_m_s'])
+        self.assertEqual(result['critical_wind']['uprooting_status'], 'missing_root_resistance')
+        self.assertIsNone(result['wind_load']['weather'])
+        self.assertIsNone(result['wind_load']['ordinary'])
+
+    def test_thresholds_still_require_calibrated_reference(self):
+        values = self._wind_inputs(10, 15, crown=False)
+        values['critical_wind'] = {'method_id': 'static_crown_thresholds_v1', 'include_report_wind': False}
+        with self.assertRaises(HTTPException) as error:
+            self.call(values=values)
+        self.assertEqual(error.exception.detail['code'], 'missing_crown_projection')
+
     def test_report_wind_uses_photo_geometry_and_frozen_source_and_reopens(self):
         values = self._wind_inputs(10, 15)
         source = self.store.get(OWNER, SOURCE)

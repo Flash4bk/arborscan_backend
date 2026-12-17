@@ -32,14 +32,17 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
       'section_height_text',
       'load_text',
       'load_source',
-      'wind_drag_text'
+      'wind_drag_text',
+      'root_moment_text',
+      'root_source'
     ])
       key: TextEditingController()
   };
   String _unit = 'mm';
   String? _diameterOrigin, _morOrigin, _token, _error;
   bool _assumptions = false, _loading = true, _busy = false, _invalid = false;
-  bool _useReportWind = false;
+  bool _useReportWind = false, _critical = false, _includeRoot = false;
+  String? _rootOrigin;
   bool? _available;
   Map<String, dynamic>? _operation;
   Future<bool> _lastWrite = Future.value(true);
@@ -93,7 +96,9 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
                 'section_height_text',
                 'load_text',
                 'load_source',
-                'wind_drag_text'
+                'wind_drag_text',
+                'root_moment_text',
+                'root_source'
               ].contains(entry.key) ||
               entry.value.text.isNotEmpty)
             entry.key: entry.value.text,
@@ -102,6 +107,9 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
         'mor_origin': _morOrigin,
         'assumptions_confirmed': _assumptions,
         if (_useReportWind) 'use_report_wind': true,
+        if (_critical) 'calculate_critical': true,
+        if (_includeRoot) 'include_root': true,
+        if (_rootOrigin != null) 'root_origin': _rootOrigin,
       };
   @override
   void initState() {
@@ -126,6 +134,8 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
       _morOrigin = null;
       _assumptions = false;
       _useReportWind = false;
+      _critical = _includeRoot = false;
+      _rootOrigin = null;
     });
   }
 
@@ -160,6 +170,11 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
             : null;
         _assumptions = form['assumptions_confirmed'] == true;
         _useReportWind = form['use_report_wind'] == true;
+        _critical = form['calculate_critical'] == true;
+        _includeRoot = form['include_root'] == true;
+        _rootOrigin = sectionOrigins.containsKey(form['root_origin'])
+            ? form['root_origin']
+            : null;
       }
       try {
         _available = await _service.available(_token!);
@@ -209,9 +224,17 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
           ? Map<String, dynamic>.from(_operation!['inputs'])
           : sectionInputs(_form);
       if (!_locked) {
-        if (_useReportWind) {
-          final problem = _windProblem;
-          if (problem != null) throw FormatException(problem);
+        if (_useReportWind || _critical) {
+          if (_critical && !_service.supportsCriticalWind) {
+            throw const FormatException(
+                'Сервер пока не поддерживает расчёт порогов.');
+          }
+          if (_useReportWind && _windProblem != null) {
+            throw FormatException(_windProblem!);
+          }
+          if (_windReference == null) {
+            throw const FormatException('Сначала разметьте крону с эталоном.');
+          }
           final height = inputs['section_height']['value'] as num;
           if (height > _windReference!.crownBaseM! + 1e-8) {
             throw const FormatException(
@@ -343,7 +366,28 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
                   : null,
             ),
           ],
-          if (_useReportWind) ...[
+          if (_service.supportsCriticalWind || _critical)
+            CheckboxListTile(
+              key: const ValueKey('critical-wind'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Критическая скорость ветра'),
+              subtitle: Text(!_service.supportsCriticalWind
+                  ? 'Сервер пока не поддерживает пороги.'
+                  : _windReference == null
+                      ? 'Разметьте ширину, низ и верх кроны на фото с эталоном.'
+                      : 'Слом выбранного сечения и вывал. Можно считать без погоды.'),
+              value: _critical,
+              onChanged: _editable &&
+                      ((_service.supportsCriticalWind &&
+                              _windReference != null) ||
+                          _critical)
+                  ? (v) {
+                      setState(() => _critical = v == true);
+                      _changed();
+                    }
+                  : null,
+            ),
+          if (_useReportWind || _critical) ...[
             const Text(
                 'Принимаем видимую крону за проекцию поперёк ветра и считаем её открытой потоку. '
                 'Плечо считаем от сечения до центра проекции. Плотность воздуха принята 1,2 кг/м³.'),
@@ -354,6 +398,31 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
                 number: true),
             _field('wind_drag_text', 'Коэффициент сопротивления кроны Cd',
                 number: true),
+            if (_critical) ...[
+              const Text(
+                  'Порог относится к скорости у кроны при постоянных площади и Cd. Это условная статическая оценка без учёта раскачивания.'),
+              CheckboxListTile(
+                key: const ValueKey('include-root'),
+                contentPadding: EdgeInsets.zero,
+                value: _includeRoot,
+                title: const Text('Рассчитать вывал'),
+                subtitle: const Text(
+                    'Нужен предельный момент закрепления у поверхности земли для рассматриваемого направления. По влажности почвы он не определяется.'),
+                onChanged: _editable
+                    ? (v) {
+                        setState(() => _includeRoot = v == true);
+                        _changed();
+                      }
+                    : null,
+              ),
+              if (_includeRoot) ...[
+                _field('root_moment_text', 'Момент закрепления, Н·м',
+                    number: true),
+                _origin('root_origin', _rootOrigin, (v) => _rootOrigin = v),
+                _field('root_source', 'Источник и условия закрепления',
+                    lines: 2),
+              ],
+            ],
           ] else if (_service.supportsLoadComparison ||
               _controllers['load_text']!.text.isNotEmpty) ...[
             const Text('Сравнение с заданной нагрузкой (необязательно)'),
@@ -367,7 +436,7 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
               contentPadding: EdgeInsets.zero,
               value: _assumptions,
               title: const Text(
-                  'Сценарий здорового сплошного круглого сечения; дефекты и корни не учтены'),
+                  'Принимаю модель здорового сплошного круглого сечения без дефектов'),
               onChanged: _editable
                   ? (v) {
                       setState(() => _assumptions = v == true);

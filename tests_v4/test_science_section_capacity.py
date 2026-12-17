@@ -22,6 +22,34 @@ def scenario(diameter=0.2, mor=50_000_000.0):
 
 
 class CircularSectionCapacityTests(unittest.TestCase):
+    def test_calm_thresholds_and_stem_height_sensitivity(self):
+        def p(value, unit):
+            return dict(value=value, unit=unit, origin='scenario_assumption', source='synthetic')
+        values = scenario(mor=40e6)
+        values.update(section_height=p(1.3, 'm'), wind_drag_coefficient=p(.4, '1'),
+                      critical_wind=dict(method_id='static_crown_thresholds_v1', include_report_wind=True),
+                      root_resistance=p(20000, 'N m'))
+        source = dict(crown_width_m=750 / 112.5, crown_height_m=436 / 112.5,
+                      crown_base_height_m=5.28 - 218 / 112.5, speeds_m_s=dict(ordinary=0, gust=None), weather={})
+        result = section_capacity(values, wind_source=source)
+        first = result['critical_wind']
+        self.assertEqual(result['wind_load']['ordinary']['moment_nm'], 0)
+        self.assertAlmostEqual(first['stem_break_m_s']**2 * 486.52185579489606 / 5.01**2, 10000 * math.pi)
+        self.assertAlmostEqual(first['uprooting_m_s']**2 * .24 * 20.29236143652074 * 5.28, 20000)
+        second = section_capacity(dict(values, section_height=p(0,'m')), wind_source=source)['critical_wind']
+        self.assertLess(second['stem_break_m_s'], first['stem_break_m_s'])
+        self.assertEqual(second['uprooting_m_s'], first['uprooting_m_s'])
+        for bad in [None, p(-1,'N m'), p(0,'N m'), p(10,'N'), p(float('inf'),'N m'),
+                    dict(p(5,'N m'),source=' '), dict(p(5,'N m'),origin='soil_moisture')]:
+            with self.subTest(bad=bad), self.assertRaises(ScienceInputError):
+                section_capacity(dict(values, root_resistance=bad), wind_source=source)
+        for config in [None, {}, dict(values['critical_wind'], include_report_wind=1),
+                       dict(values['critical_wind'], method_id='unknown')]:
+            with self.subTest(config=config), self.assertRaises(ScienceInputError):
+                section_capacity(dict(values, critical_wind=config), wind_source=source)
+        with self.assertRaises(ScienceInputError):
+            section_capacity(dict(scenario(), root_resistance=p(10,'N m')))
+
     def test_known_circle_independent_section_modulus(self):
         result = section_capacity(scenario())
         # Closed-form diameter expression, independent of the I/radius implementation.

@@ -27,14 +27,17 @@ class ScienceResultCard extends StatelessWidget {
                         if (parsed.comparison case final comparison?)
                           Text(
                               'Сопротивление / нагрузка: ${(comparison['capacity_to_load_ratio'] as num).toStringAsPrecision(4)}'),
-                        for (final summary in parsed.windSummaries)
+                        for (final summary in [
+                          ...parsed.windSummaries,
+                          ...parsed.thresholdLines
+                        ])
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(summary),
                           ),
                         const SizedBox(height: 8),
                         const Text(
-                            'Программный сценарий. Полевая точность не подтверждена; устойчивость дерева целиком, β и критический ветер не определены.'),
+                            'Сценарий без полевой проверки. Безопасность дерева, вероятность повреждения и β не определены.'),
                         ExpansionTile(
                             tilePadding: EdgeInsets.zero,
                             title: const Text('Входы, источники и метод'),

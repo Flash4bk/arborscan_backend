@@ -13,6 +13,7 @@ class ScienceSectionService {
   CorrectionsService get auth => history.auth;
   bool supportsLoadComparison = false;
   bool supportsWindLoad = false;
+  bool supportsCriticalWind = false;
   ScienceSectionService({ReportHistoryService? history})
       : history = history ?? ReportHistoryService();
   static Future<void>? _writes;
@@ -100,6 +101,8 @@ class ScienceSectionService {
           token, http.Request('GET', ApiConfig.v4('/v4/science/capabilities')));
       supportsLoadComparison = result['section_load_comparison'] == true;
       supportsWindLoad = result['section_wind_load'] == true;
+      supportsCriticalWind = supportsWindLoad &&
+          result['critical_wind_method'] == criticalWindMethodId;
       return result['science_version'] == 1 &&
           result['methods'] is List &&
           (result['methods'] as List).contains(sectionMethodId);

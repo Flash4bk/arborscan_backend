@@ -26,6 +26,7 @@ import 'science_section_service_test.dart'
         scienceSource,
         scienceJson;
 import 'report_export_test.dart' show fixturePhoto;
+import 'reference_measurement_test.dart' show measure;
 
 class _EmptyReportJournal extends ContourDrafts {
   @override
@@ -364,6 +365,114 @@ void main() {
     expect(find.byType(ScienceResultCard), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  Map<String, dynamic> thresholdsFixture() => jsonDecode(
+      File('test/fixtures/critical_wind_v1.json').readAsStringSync());
+
+  test('static thresholds require consistent moments and explicit root data',
+      () {
+    final checked = SectionScienceResult.parse(thresholdsFixture())!;
+    expect(checked.thresholdLines.join(' '), contains('74.24 м/с'));
+    expect(checked.thresholdLines.join(' '), contains('46.30 м/с'));
+    for (final key in ['uprooting_m_s', 'stem_break_m_s', 'root_lever_arm_m']) {
+      final broken = thresholdsFixture();
+      broken['critical_wind'][key] = 4.2;
+      expect(SectionScienceResult.parse(broken), isNull);
+    }
+    final noRoot = thresholdsFixture();
+    noRoot['input_snapshot'].remove('root_resistance');
+    expect(SectionScienceResult.parse(noRoot), isNull);
+    noRoot['root_capacity_nm'] = null;
+    noRoot['critical_wind']['uprooting_status'] = 'missing_root_resistance';
+    noRoot['critical_wind']['uprooting_m_s'] = null;
+    noRoot['input_snapshot']['critical_wind']['include_report_wind'] = false;
+    for (final key in ['weather', 'ordinary', 'gust']) {
+      noRoot['wind_load'][key] = null;
+    }
+    final stemOnly = SectionScienceResult.parse(noRoot)!;
+    expect(stemOnly.lines.join(' '), contains('Вывал не рассчитан'));
+    expect(stemOnly.windSummaries, isEmpty);
+    final form = {
+      ...scienceForm(),
+      'calculate_critical': true,
+      'wind_drag_text': '0,4',
+      'section_height_text': '1,3',
+      'root_moment_text': '20000',
+      'include_root': true
+    };
+    expect(() => sectionInputs(form), throwsFormatException);
+    final withRoot = sectionInputs(
+        {...form, 'root_source': 'DEMO', 'root_origin': 'scenario_assumption'});
+    expect(withRoot['root_resistance']['unit'], 'N m');
+    expect(withRoot['critical_wind']['include_report_wind'], false);
+    expect(
+        sectionInputs({...form, 'include_root': false})
+            .containsKey('root_resistance'),
+        false);
+  });
+
+  testWidgets('threshold mode is available without weather, root is optional',
+      (tester) async {
+    final api = service((request) async => scienceJson({
+          'science_version': 1,
+          'methods': [sectionMethodId],
+          'section_wind_load': true,
+          'critical_wind_method': criticalWindMethodId,
+        }));
+    final ref = {
+      ...measure(2).toJson(),
+      'version': 2,
+      'method': 'known_object_segment_v2',
+      'crown_height': [
+        {'x': .5, 'y': .5},
+        {'x': .5, 'y': .1}
+      ]
+    };
+    await tester.pumpWidget(MaterialApp(
+        home: ScienceSectionPage(
+            sourceVersionId: scienceSource,
+            service: api,
+            sourceSnapshot: {'reference': ref})));
+    await tester.pumpAndSettle();
+    Future<void> bring(String key) async {
+      final target = find.byKey(ValueKey(key));
+      await tester.scrollUntilVisible(target, 180,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+    }
+
+    await bring('critical-wind');
+    await tester.tap(find.byKey(const ValueKey('critical-wind')));
+    await tester.pumpAndSettle();
+    await bring('include-root');
+    expect(find.byKey(const ValueKey('root_moment_text')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('include-root')));
+    await tester.pumpAndSettle();
+    await bring('root_moment_text');
+    expect(find.byKey(const ValueKey('root_moment_text')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('thresholds from API fixture export to PDF', () async {
+    final result = thresholdsFixture();
+    final data = ReportExportData(local: true, photo: fixturePhoto(), record: {
+      'analysis_id': scienceOwner,
+      'version_id': result['result_id'],
+      'parent_id': result['source_version_id']
+    }, snapshot: {
+      'version': 1,
+      'kind': 'legacy',
+      'captured_at': '2026-10-01T12:00:00Z',
+      'report': {'species': 'ДЕМОНСТРАЦИОННЫЙ СЦЕНАРИЙ'},
+      'science_result': result,
+    });
+    final pdf =
+        await buildReportPdf(data, generatedAt: DateTime.utc(2026, 12, 17));
+    expect(pdf.length, greaterThan(10000));
+    final out = Platform.environment['ARBORSCAN_THRESHOLD_PDF'];
+    if (out != null) await File(out).writeAsBytes(pdf);
+  });
+
   test('science PDF preserves original metrics and exact scenario provenance',
       () async {
     final result = scienceResult(

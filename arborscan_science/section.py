@@ -17,6 +17,7 @@ from typing import Any
 
 METHOD_ID = 'healthy_circular_section_mor_v1'
 WIND_METHOD_ID = 'reference_crown_ellipse_drag_v1'
+CRITICAL_METHOD_ID = 'static_crown_thresholds_v1'
 AIR_DENSITY_KG_M3 = 1.2
 _ORIGINS = {'measured', 'derived', 'external_prior', 'scenario_assumption'}
 
@@ -110,12 +111,36 @@ def _wind_load(source, section_height, drag_coefficient, capacity):
     }
 
 
+def _critical_speeds(wind, stem_capacity, root_capacity):
+    # Invert the same constant-Cd static load as _wind_load. The root
+    # resistance is a moment about ground level, never about the stem section.
+    scale = 0.5 * wind['air_density_kg_m3'] * wind['drag_coefficient'] * wind['projected_crown_area_m2']
+
+    def threshold(moment, arm):
+        coefficient = scale * arm
+        if not math.isfinite(coefficient) or coefficient <= 0:
+            raise ScienceInputError('numerical_domain', 'critical_wind', 'Недопустимый момент нагрузки.')
+        speed = math.sqrt(moment / coefficient)
+        if not math.isfinite(speed) or speed <= 0:
+            raise ScienceInputError('numerical_domain', 'critical_wind', 'Скорость вне диапазона расчёта.')
+        return speed
+
+    return {
+        'method_id': CRITICAL_METHOD_ID,
+        'stem_break_m_s': threshold(stem_capacity, wind['lever_arm_m']),
+        'uprooting_m_s': (threshold(root_capacity, wind['crown_center_height_m'])
+                          if root_capacity is not None else None),
+        'uprooting_status': 'scenario' if root_capacity is not None else 'missing_root_resistance',
+        'root_lever_arm_m': wind['crown_center_height_m'],
+    }
+
+
 def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
     """Return a deterministic scenario without mutating supplied measurements."""
     if not isinstance(inputs, dict) or type(inputs.get('schema_version')) is not int or inputs['schema_version'] != 1:
         raise ScienceInputError('unsupported_schema', 'schema_version', 'Неподдержанная версия научных входов.')
     allowed = {'schema_version', 'diameter', 'effective_mor', 'section_model', 'strength_definition',
-               'section_height', 'applied_moment', 'wind_drag_coefficient'}
+               'section_height', 'applied_moment', 'wind_drag_coefficient', 'critical_wind', 'root_resistance'}
     if set(inputs) - allowed:
         raise ScienceInputError('unknown_field', 'inputs', 'Сценарий содержит неподдержанное поле.')
     if inputs.get('section_model') != 'healthy_solid_circular':
@@ -128,7 +153,19 @@ def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
     diameter = _parameter(inputs.get('diameter'), 'diameter', 'm')
     strength = _parameter(inputs.get('effective_mor'), 'effective_mor', 'Pa')
     value = _moment(diameter, strength)
-    comparison = wind_load = None
+    comparison = wind_load = critical = root_capacity = None
+    if 'critical_wind' in inputs:
+        settings = inputs['critical_wind']
+        if (not isinstance(settings, dict) or set(settings) != {'method_id', 'include_report_wind'}
+                or settings['method_id'] != CRITICAL_METHOD_ID or type(settings['include_report_wind']) is not bool
+                or 'wind_drag_coefficient' not in inputs):
+            raise ScienceInputError('invalid_threshold_setup', 'critical_wind',
+                                    'Для порогов нужны метод, режим ветра и коэффициент сопротивления.')
+        if 'root_resistance' in inputs:
+            root_capacity = _parameter(inputs['root_resistance'], 'root_resistance', 'N m')
+    elif 'root_resistance' in inputs:
+        raise ScienceInputError('missing_threshold_setup', 'root_resistance',
+                                'Выберите расчёт порогов ветра.')
     if 'wind_drag_coefficient' in inputs:
         if 'applied_moment' in inputs:
             raise ScienceInputError('ambiguous_load', 'applied_moment',
@@ -138,7 +175,13 @@ def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
         if wind_source is None:
             raise ScienceInputError('missing_wind_source', 'wind_drag_coefficient',
                                     'Нужны разметка кроны с эталоном и ветер в исходной версии отчёта.')
+        if 'critical_wind' in inputs and not settings['include_report_wind']:
+            wind_source = {**wind_source, 'speeds_m_s': {'ordinary': None, 'gust': None}, 'weather': None}
+        elif not any(v is not None for v in wind_source['speeds_m_s'].values()):
+            raise ScienceInputError('missing_report_wind', 'weather', 'Не задан ветер из отчёта.')
         wind_load = _wind_load(wind_source, height, drag, value)
+        if 'critical_wind' in inputs:
+            critical = _critical_speeds(wind_load, value, root_capacity)
     elif 'section_height' in inputs or 'applied_moment' in inputs:
         height = _parameter(inputs.get('section_height'), 'section_height', 'm', allow_zero=True)
         load = _parameter(inputs.get('applied_moment'), 'applied_moment', 'N m')
@@ -172,10 +215,16 @@ def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
         'uncertainty_reason': 'Неопределённость входов не задана в поддержанной форме.',
         'beta_kg_s': None,
         'critical_wind_m_s': None,
-        'root_capacity_nm': None,
+        'root_capacity_nm': root_capacity,
+        **({'critical_wind': critical} if critical is not None else {}),
         'annual_failure_probability': None,
         'source_doi': '10.1016/j.envsoft.2015.01.016',
         'limitations': [
+            'Условные скорости у кроны при постоянных площади и Cd, без динамики и экранирования.',
+            'Порог слома относится к одному здоровому сечению. Скрытые дефекты не учтены.',
+            'Для вывала нужен отдельный предельный момент закрепления у поверхности земли.',
+            'Это сценарий без полевой проверки. Безопасность дерева по нему установить нельзя.',
+        ] if critical is not None else [
             'Результат относится только к одному заданному круглому сечению и effective MOR.',
             'Не оценивает скрытые дефекты, другие сечения, корни, кручение или сжатие.',
             ('Критический ветер, β и вероятность отказа требуют отдельного расчёта.'
