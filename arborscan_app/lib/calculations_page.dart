@@ -4,8 +4,9 @@ import 'app_theme.dart';
 import 'calculation_guide.dart';
 import 'report_history_service.dart';
 import 'server_report_page.dart';
+import 'tree_motion_tab.dart';
 
-class CalculationsPage extends StatelessWidget {
+class CalculationsPage extends StatefulWidget {
   const CalculationsPage({
     super.key,
     required this.onStartAnalysis,
@@ -16,48 +17,83 @@ class CalculationsPage extends StatelessWidget {
   final ReportHistoryService? reportHistory;
 
   @override
+  State<CalculationsPage> createState() => _CalculationsPageState();
+}
+
+class _CalculationsPageState extends State<CalculationsPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  int _tab = 0;
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 2, vsync: this)
+      ..addListener(() {
+        if (_tabs.index != _tab) setState(() => _tab = _tabs.index);
+      });
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Расчёты дерева')),
-        body: AppContentList(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              'Измерения и ветровая нагрузка',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Откройте нужную версию отчёта, чтобы посмотреть размеры дерева, '
-              'погоду и почву или рассчитать нагрузку на выбранное сечение. '
-              'Для сравнения слома и вывала сосны или ели откройте сценарий '
-              'сечения и выберите «Критическая скорость ветра».',
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              icon: const Icon(Icons.folder_open_outlined),
-              label: const Text('Выбрать отчёт'),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Выбор версии отчёта')),
-                  body: AppContentList(
-                    children: [
-                      ServerHistoryPanel(
-                        openCalculations: true,
-                        service: reportHistory,
-                      ),
-                    ],
+        appBar: AppBar(
+            title: const Text('Расчёты дерева'),
+            bottom: TabBar(
+                controller: _tabs,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: const [
+                  Tab(text: 'Сечение и ветер'),
+                  Tab(text: 'Динамика дерева')
+                ])),
+        body: IndexedStack(index: _tab, children: [
+          AppContentList(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                'Измерения и ветровая нагрузка',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Откройте нужную версию отчёта, чтобы посмотреть размеры дерева, '
+                'погоду и почву или рассчитать нагрузку на выбранное сечение. '
+                'Для сравнения слома и вывала сосны или ели откройте сценарий '
+                'сечения и выберите «Критическая скорость ветра».',
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                icon: const Icon(Icons.folder_open_outlined),
+                label: const Text('Выбрать отчёт'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Выбор версии отчёта')),
+                    body: AppContentList(
+                      children: [
+                        ServerHistoryPanel(
+                          openCalculations: true,
+                          service: widget.reportHistory,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              )),
-            ),
-            OutlinedButton.icon(
-              onPressed: onStartAnalysis,
-              icon: const Icon(Icons.add_a_photo_outlined),
-              label: const Text('Начать анализ'),
-            ),
-            const SizedBox(height: 16),
-            const CalculationGuideLink(),
-          ],
-        ),
+                )),
+              ),
+              OutlinedButton.icon(
+                onPressed: widget.onStartAnalysis,
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: const Text('Начать анализ'),
+              ),
+              const SizedBox(height: 16),
+              const CalculationGuideLink(),
+            ],
+          ),
+          TreeMotionTab(active: _tab == 1)
+        ]),
       );
 }

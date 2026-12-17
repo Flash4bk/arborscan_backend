@@ -72,7 +72,9 @@ class _AppRootState extends State<AppRoot> {
     return Scaffold(
       body: IndexedStack(index: _index, children: [
         for (var i = 0; i < _pages.length; i++)
-          _visited.contains(i) ? _pages[i] : const SizedBox.shrink()
+          _visited.contains(i)
+              ? TickerMode(enabled: i == _index, child: _pages[i])
+              : const SizedBox.shrink()
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

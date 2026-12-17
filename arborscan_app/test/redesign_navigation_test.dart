@@ -33,7 +33,9 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, 'Расчёты'));
     await tester.pumpAndSettle();
     expect(find.text('Расчёты дерева'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Инструкция по анализу'), 200);
+    await tester.scrollUntilVisible(find.text('Инструкция по анализу'), 200,
+        scrollable: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down));
     await tester.tap(find.text('Инструкция по анализу'));
     await tester.pumpAndSettle();
     expect(find.text('Сделайте или выберите снимок'), findsOneWidget);
@@ -41,7 +43,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Начать анализ'));
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         0);
     expect(tester.takeException(), isNull);
   });

@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-17",
+  "tasks": [
+    "AS-10",
+    "AS-13",
+    "AS-16",
+    "AS-17"
+  ],
+  "version_code": 39,
+  "automated": {
+    "flutter_tests_passed": 370,
+    "flutter_analyze_files": 6,
+    "flutter_analyze_issues": 0,
+    "standalone_kotlin_junit_tests_passed": 3
+  },
+  "emulator": {
+    "android": 13,
+    "abi": "x86_64",
+    "installed_apk_sha256": "eae6934bee8c2a4496a8ddb57814e170151c337dc4836c21eb413981720ee73e",
+    "birch_control": "Static validation image repeated. Lower marker returned to trunk after base anchor change.",
+    "ash": "Real 20.13 s AV1 video, 162 analysis frames. Automatic first-frame mask and four suggestions. First gap at 0.40 s for point 4. Corrected manually, reran, next gap 0.50 s. Repeated corrections work but additional gaps remain."
+  },
+  "earlier_39_emulator_before_stem_adjustment": {
+    "manitou-a.MP4": "No automatic detection in forest. Placed four points, played clip, corrected at frame 103 and re-tracked. No gaps reported over 241 frames.",
+    "trout-a.MP4": "No automatic detection looking up along trunk. 481 frames, four manually placed points. First reported gap at 0.77 s. After correction and rerun, navigated to next at 30.63 s. Other gaps remain."
+  },
+  "sources": "../../../research/AS10_VIDEO.md",
+  "media_sha256": {
+    "Ash_Tree-1011721,_Dingle_Peninsula,_Co._Kerry,_Ireland.webm": "08217971dfa58355fc8fbe1177eee11fc6ecc9d52fbe7510161ef2e6a84f8394",
+    "manitou-a.MP4": "c453f5218dca8339f2ea300a6931262c369f74ba240b3cc2d98cc8a3e5988612",
+    "trout-a.MP4": "1b8af4a3223fc73faf129bf4a643437fabd402db05ffdf978f75f0c32c555280"
+  },
+  "limitations": [
+    "No physical S24 test or user acceptance",
+    "No ground truth, sensor comparison or calibrated displacement",
+    "No persistent results, camera motion correction or beta",
+    "16 KiB page compatibility remains open for four existing native libraries"
+  ],
+  "production_changed": false
+}

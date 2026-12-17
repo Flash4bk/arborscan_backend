@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity() {
 
     private val channelName = "arborscan/ar_measure"
     private var pendingResult: MethodChannel.Result? = null
+    private var video: VideoSession? = null
     private val requestCodeAr = 1001
     private val reportExport by lazy { ReportExport(this) }
 
@@ -65,6 +66,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        video = VideoSession(this,flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "arborscan/report_export")
             .setMethodCallHandler { call, result -> reportExport.handle(call, result) }
 
@@ -95,8 +97,15 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        video?.close()
+        video = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (video?.onResult(requestCode,resultCode,data)==true) return
         if (reportExport.onResult(requestCode, resultCode, data)) return
 
         if (requestCode != requestCodeAr) return
