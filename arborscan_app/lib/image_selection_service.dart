@@ -31,7 +31,8 @@ class ImageSelectionService {
       try {
         available =
             await _channel.invokeMethod<bool>('canPickGalleryImage') == true;
-      } on PlatformException {
+      } on PlatformException catch (error) {
+        if (error.code == 'selection_cancelled') return null;
         throw const ImageSelectionException(
             'Не удалось проверить приложение для выбора фото. '
             'Попробуйте снова.');

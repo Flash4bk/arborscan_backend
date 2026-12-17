@@ -94,3 +94,28 @@ def test_legacy_snapshot_does_not_invent_reference_or_modern_provenance():
     r=h.validate_snapshot(json.dumps(d),IMAGE)
     assert 'reference' not in r and 'height_m' not in r['report']
     assert r['provenance']=='user_supplied_snapshot_not_independently_verified'
+
+
+def test_authenticated_multipart_report_with_large_preview(monkeypatch):
+    app = FastAPI()
+    app.include_router(h.router)
+    client = TestClient(app)
+    data = snapshot()
+    data['report']['images'] = {'annotated_image_base64': 'A' * 1_120_000}
+    fields = {'analysis_id': OWNER, 'version_id': OWNER, 'snapshot': json.dumps(data)}
+    files = {'image': ('original.jpg', IMAGE)}
+    url = '/v4/reports'
+    assert client.post(url, data=fields, files=files).status_code == 401
+    app.dependency_overrides[h.current_user] = lambda: OWNER
+    with patch.object(h, 'ReportStore') as store:
+        store.return_value.save.return_value = {'saved': True}
+        response = client.post(url, data=fields, files=files)
+        assert response.status_code == 200 and response.json()['saved']
+        args = store.return_value.save.call_args.args
+        assert args[:4] == (OWNER, OWNER, OWNER, None)
+        assert args[4]['report']['images'] == data['report']['images']
+        assert client.post(url, data=fields, files={**files, 'extra': ('bad', IMAGE)}).status_code == 400
+        assert client.post(url, data=fields, files={'snapshot': ('bad', IMAGE)}).status_code == 422
+        monkeypatch.setattr(h, 'MAX_SNAPSHOT_BYTES', 1_110_000)
+        assert client.post(url, data=fields, files=files).status_code == 400
+        assert store.return_value.save.call_count == 1

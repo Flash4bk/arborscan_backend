@@ -4,12 +4,18 @@ import 'corrections_service.dart';
 import 'science_section.dart';
 import 'science_section_service.dart';
 import 'science_result_card.dart';
+import 'reference_measurement.dart';
+import 'survey_environment.dart';
 
 class ScienceSectionPage extends StatefulWidget {
   final String sourceVersionId;
   final ScienceSectionService? service;
+  final Map<String, dynamic> sourceSnapshot;
   const ScienceSectionPage(
-      {super.key, required this.sourceVersionId, this.service});
+      {super.key,
+      required this.sourceVersionId,
+      this.sourceSnapshot = const {},
+      this.service});
   @override
   State<ScienceSectionPage> createState() => _ScienceSectionPageState();
 }
@@ -22,13 +28,18 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
       'mor_mpa_text',
       'diameter_source',
       'mor_source',
-      'strength_definition'
+      'strength_definition',
+      'section_height_text',
+      'load_text',
+      'load_source',
+      'wind_drag_text'
     ])
       key: TextEditingController()
   };
   String _unit = 'mm';
   String? _diameterOrigin, _morOrigin, _token, _error;
   bool _assumptions = false, _loading = true, _busy = false, _invalid = false;
+  bool _useReportWind = false;
   bool? _available;
   Map<String, dynamic>? _operation;
   Future<bool> _lastWrite = Future.value(true);
@@ -36,12 +47,61 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
       _operation?['attempted'] == true || _operation?['saved'] == true;
   bool get _editable => !_loading && !_busy && !_invalid && !_locked;
 
+  late final ReferenceMeasurement? _windReference = _readWindReference();
+  ReferenceMeasurement? _readWindReference() {
+    try {
+      final ref = ReferenceMeasurement.fromJson(
+          surveyMap(widget.sourceSnapshot['reference']));
+      return ref.crownHeightM == null ? null : ref;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Map<String, dynamic> get _weather =>
+      surveyMap(surveyMap(widget.sourceSnapshot['environment'])['weather']);
+  num? _windSpeed(String key) {
+    final value = surveyMap(_weather['value'])[key];
+    return value is num && value.isFinite && value >= 0 ? value : null;
+  }
+
+  String _windLabel(String key) {
+    final speed = _windSpeed(key);
+    return speed == null ? 'нет данных' : '$speed м/с';
+  }
+
+  String? get _windProblem {
+    if (!_service.supportsWindLoad) {
+      return 'Сервер пока не поддерживает расчёт по ветру.';
+    }
+    if (_windReference == null) {
+      return 'В эталоне этой версии отметьте ширину, низ и верх живой кроны. '
+          'В отчёте откройте «Изменить эталон / новая версия».';
+    }
+    if (!['ok', 'partial'].contains(_weather['status']) ||
+        _weather['units'] != 'C_m/s_degrees_hPa_percent' ||
+        (_windSpeed('wind_speed_m_s') == null &&
+            _windSpeed('wind_gust_m_s') == null)) {
+      return 'В этой версии нет скорости ветра. Получите условия и сохраните новую версию отчёта.';
+    }
+    return null;
+  }
+
   Map<String, dynamic> get _form => {
-        for (final entry in _controllers.entries) entry.key: entry.value.text,
+        for (final entry in _controllers.entries)
+          if (![
+                'section_height_text',
+                'load_text',
+                'load_source',
+                'wind_drag_text'
+              ].contains(entry.key) ||
+              entry.value.text.isNotEmpty)
+            entry.key: entry.value.text,
         'diameter_unit': _unit,
         'diameter_origin': _diameterOrigin,
         'mor_origin': _morOrigin,
         'assumptions_confirmed': _assumptions,
+        if (_useReportWind) 'use_report_wind': true,
       };
   @override
   void initState() {
@@ -65,6 +125,7 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
       _diameterOrigin = null;
       _morOrigin = null;
       _assumptions = false;
+      _useReportWind = false;
     });
   }
 
@@ -98,6 +159,7 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
             ? form['mor_origin']
             : null;
         _assumptions = form['assumptions_confirmed'] == true;
+        _useReportWind = form['use_report_wind'] == true;
       }
       try {
         _available = await _service.available(_token!);
@@ -147,6 +209,15 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
           ? Map<String, dynamic>.from(_operation!['inputs'])
           : sectionInputs(_form);
       if (!_locked) {
+        if (_useReportWind) {
+          final problem = _windProblem;
+          if (problem != null) throw FormatException(problem);
+          final height = inputs['section_height']['value'] as num;
+          if (height > _windReference!.crownBaseM! + 1e-8) {
+            throw const FormatException(
+                'Укажите сечение на уровне низа кроны или ниже.');
+          }
+        }
         final saved =
             await _service.saveForm(_token!, widget.sourceVersionId, _form);
         if (!mounted || _invalid) return;
@@ -255,6 +326,43 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
           _field('strength_definition',
               'Что означает прочность и какие поправки учтены',
               lines: 3),
+          if (_service.supportsWindLoad || _useReportWind) ...[
+            CheckboxListTile(
+              key: const ValueKey('use-report-wind'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Рассчитать нагрузку по ветру из отчёта'),
+              subtitle: Text(_windProblem ??
+                  'Ветер ${_windLabel('wind_speed_m_s')} · '
+                      'порывы ${_windLabel('wind_gust_m_s')}'),
+              value: _useReportWind,
+              onChanged: _editable && (_windProblem == null || _useReportWind)
+                  ? (value) {
+                      setState(() => _useReportWind = value == true);
+                      _changed();
+                    }
+                  : null,
+            ),
+          ],
+          if (_useReportWind) ...[
+            const Text(
+                'Принимаем видимую крону за проекцию поперёк ветра и считаем её открытой потоку. '
+                'Плечо считаем от сечения до центра проекции. Плотность воздуха принята 1,2 кг/м³.'),
+            if (_windReference?.crownBaseM case final double base)
+              Text(
+                  'Нижняя граница кроны около ${base.toStringAsFixed(2)} м над основанием.'),
+            _field('section_height_text', 'Высота сечения над землёй, м',
+                number: true),
+            _field('wind_drag_text', 'Коэффициент сопротивления кроны Cd',
+                number: true),
+          ] else if (_service.supportsLoadComparison ||
+              _controllers['load_text']!.text.isNotEmpty) ...[
+            const Text('Сравнение с заданной нагрузкой (необязательно)'),
+            _field('section_height_text', 'Высота сечения над землёй, м',
+                number: true),
+            _field('load_text', 'Изгибающий момент нагрузки, Н·м',
+                number: true),
+            _field('load_source', 'Источник момента нагрузки', lines: 2),
+          ],
           CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _assumptions,
@@ -267,7 +375,7 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
                     }
                   : null),
           const Text(
-              'Результат - предельный момент только этого сечения. Он не определяет устойчивость дерева целиком, критический ветер, β или вероятность повреждения. Входы не проверены полевым экспериментом.'),
+              'Сценарий относится к заданному сечению и заданной нагрузке. Входы не проверены полевым экспериментом.'),
           const SizedBox(height: 12),
           if (_locked &&
               _operation?['saved'] != true &&

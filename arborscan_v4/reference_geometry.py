@@ -2,7 +2,7 @@
 import math
 
 
-def reference_geometry(ref):
+def reference_geometry(ref, *, include_crown_base=False):
     w, h = ref['width'], ref['height']
     def points(key):
         line = ref.get(key, [])
@@ -32,6 +32,8 @@ def reference_geometry(ref):
             if not -1e-8 <= level(point) <= abs(signed_height)*scale+1e-8:
                 raise ValueError('section or crown outside tree height')
     ch=projection(lines['crown_height']) if lines['crown_height'] else None
+    crown_base=(max(0.0, min(map(level, lines['crown_height'])))
+                if include_crown_base and lines['crown_height'] else None)
     diameter=lean=section_level=None
     if lines['trunk_axis']:
         axis=vector(lines['trunk_axis'])
@@ -52,6 +54,8 @@ def reference_geometry(ref):
       'tree_segment_length':metric(math.hypot(*vector(ref['tree']))*scale,'m','base-top straight segment in photo plane; not trunk path'),
       'crown_width':metric(abs(cross(vector(ref['crown']),vertical))*scale,'m','marked crown span perpendicular to reference'),
       'crown_height':metric(ch,'m','marked live crown base to top, along reference','Mark live crown base and top'),
+      **({'crown_base_height':metric(crown_base,'m','lower marked crown level above the photo tree base','Mark live crown base and top')}
+         if include_crown_base else {}),
       'trunk_diameter':metric(diameter,'m','marked stem width perpendicular to local axis; circular-section assumption','Mark stem edges and local stem axis'),
       'trunk_measurement_height':metric(section_level,'m','marked section midpoint above marked tree base in projection; not forestry DBH rule','Mark stem edges'),
       'trunk_lean':metric(lean,'deg','acute 2D angle of marked local axis to reference; curvature and out-of-plane lean unresolved','Mark local stem axis'),

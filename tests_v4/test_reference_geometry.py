@@ -21,6 +21,7 @@ def test_extended_geometry_server_recomputes_and_keeps_original_points():
     result=validate_snapshot(json.dumps(d),IMAGE)
     g=result['report']['geometry']
     assert g['crown_height']['value']==pytest.approx(1.5)
+    assert 'crown_base_height' not in g
     assert g['trunk_diameter']['value']==pytest.approx(.25)
     assert g['trunk_lean']['value']==0
     assert g['dbh']['value'] is None and g['crown_porosity']['value'] is None

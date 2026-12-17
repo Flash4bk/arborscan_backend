@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:arborscan_app/report_export_data.dart';
 import 'package:arborscan_app/report_pdf.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:arborscan_app/survey_environment_ui.dart';
+import 'package:flutter/material.dart';
 import 'report_export_test.dart' as fixtures;
 
 Map<String, dynamic> environmentFixture(
@@ -165,6 +167,79 @@ void main() {
     expect(text, contains('не погода на дату старого снимка'));
     expect(second.environment.join('\n'), contains('Температура: 24 °C'));
     expect(first.filename, isNot(second.filename));
+  });
+
+  testWidgets('Open-Meteo layers in saved conditions and PDF', (tester) async {
+    final environment = environmentFixture();
+    final weather = environment['weather'] as Map;
+    weather.addAll(<String, Object>{
+      'source': 'Open-Meteo',
+      'attribution': 'Open-Meteo · CC BY 4.0',
+      'kind': 'historical',
+      'request_at': '2026-10-01T10:23:00Z',
+      'grid_point': {'lat': 0.01, 'lon': 31.71},
+      'soil_layers': [
+        for (final depth in [
+          [0, 7],
+          [7, 28],
+          [28, 100],
+          [100, 255]
+        ])
+          {
+            'depth_cm': depth,
+            'moisture_m3_m3': depth.first == 7 ? null : .27,
+            'temperature_c': 16.1
+          },
+      ],
+    });
+    final report = _newReport('meteo', environment: environment);
+    final text = report.environment.join('\n');
+    expect(text, contains('Почасовой архив Open-Meteo'));
+    expect(text, contains('0–7 см · влажность 27,0 % · температура 16,1 °C'));
+    expect(text, contains('7–28 см · влажность нет данных'));
+    expect(text, contains('100–255 см'));
+    expect(text, contains('Глина'));
+    expect(report.environmentAttributionLinks['Open-Meteo'],
+        'https://open-meteo.com/');
+    expect(
+        report.environmentAttributionLinks.containsKey('OpenWeather'), isFalse);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: EnvironmentSummary(snapshot: environment)))));
+    await tester.tap(find.text('Влажность и температура почвы'));
+    await tester.pumpAndSettle();
+    expect(
+        find.textContaining('100–255 см · влажность 27,0 %'), findsOneWidget);
+    await tester.runAsync(() async {
+      final bytes = await buildReportPdf(report,
+          generatedAt: DateTime.utc(2026, 10, 1, 11));
+      expect(ascii.decode(bytes.take(5).toList()), '%PDF-');
+    });
+  });
+
+  test('archived weather export includes capture time and null preservations',
+      () {
+    final environment = environmentFixture();
+    environment['capture'] = {
+      'source': 'exif',
+      'at': '2025-11-02T21:30:00Z',
+      'local': '2025-11-03T00:30:00',
+    };
+    final weather = environment['weather'] as Map;
+    weather['kind'] = 'historical';
+    weather['request_at'] = '2025-11-02T21:30:00Z';
+    weather['data_at'] = '2025-11-02T21:00:00Z';
+    weather['value'] = {
+      ...weather['value'] as Map,
+      'wind_gust_m_s': null,
+    };
+    final text =
+        _newReport('archive', environment: environment).environment.join('\n');
+    expect(text, contains('Время съёмки (UTC): 2025-11-02T21:30:00Z'));
+    expect(text, contains('Архив OpenWeather на время съёмки.'));
+    expect(text, contains('Порывы: нет данных'));
+    expect(text, contains('2025-11-02T21:00:00Z'));
   });
 
   test(

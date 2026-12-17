@@ -1,6 +1,7 @@
 """AS-09: fixed providers, units, timeout/quota, immutable account snapshots."""
 from concurrent.futures import Future, TimeoutError as FutureTimeout
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 import json
 from pathlib import Path
@@ -159,11 +160,15 @@ def test_legacy_envelopes_remain_readable_and_never_refresh_conditions():
 
 def test_saved_index_contains_same_environment_and_owner_bound_snapshot():
     original = conditions()
+    original['capture'] = {'at': AT, 'local': None, 'source': 'manual'}
+    original['weather'].update(kind='historical', request_at=AT, data_at=AT)
+    payload = history.validate_snapshot(json.dumps(snapshot(original)), IMAGE)
+    row = {'owner_id': OWNER, 'analysis_id': OWNER, 'version_id': OWNER, 'parent_id': None,
+           'payload_sha256': 'digest', 'image_sha256': payload['image']['sha256']}
     store = object.__new__(history.ReportStore)
     with patch.object(store, 'ready'), patch.object(store, 'write_blob', return_value='digest'), \
-         patch.object(store, 'request', return_value={}) as rpc:
-        payload = history.validate_snapshot(json.dumps(snapshot(original)), IMAGE)
-        store.save(OWNER, OWNER, OWNER, None, payload)
+         patch.object(store, 'request', return_value=row) as rpc:
+        assert store.save(OWNER, OWNER, OWNER, None, payload)['persisted']
         call = deepcopy(rpc.call_args.kwargs['json'])
         original['gps']['value']['lon'] = 32
         assert call['p_owner'] == OWNER
@@ -267,6 +272,181 @@ def test_cache_has_dates_is_detached_and_isolated_between_accounts():
     clock[0] += 601
     assert not client.lookup(OWNER, 0, 30)['weather']['cached']
     assert client.lookup(OWNER, 0, 30)['soil']['cached']
+
+
+def archive_data(at):
+    hour = at.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:00')
+    units = {'time': 'iso8601', 'wind_speed_10m': 'm/s', 'wind_gusts_10m': 'm/s',
+             'temperature_2m': '°C', 'wind_direction_10m': '°', 'pressure_msl': 'hPa',
+             'relative_humidity_2m': '%'}
+    hourly = {'time': [hour], 'wind_speed_10m': [2.41], 'wind_gusts_10m': [6.4],
+              'temperature_2m': [17.9], 'wind_direction_10m': [77], 'pressure_msl': [1036.6],
+              'relative_humidity_2m': [57]}
+    for depth in ('0_to_7', '7_to_28', '28_to_100', '100_to_255'):
+        for field, unit, value in [('moisture', 'm³/m³', 0.27), ('temperature', '°C', 16.1)]:
+            name = f'soil_{field}_{depth}cm'
+            units[name], hourly[name] = unit, [value]
+    return dict(latitude=0.01, longitude=30.02, utc_offset_seconds=0, hourly=hourly, hourly_units=units)
+
+
+def archive_lookup(raw, at, lat=0, lon=30):
+    get = Mock(return_value=FakeResponse(200, json.dumps(raw).encode()))
+    result = api.fetch_historical_weather(lat, lon, at, get=get)
+    params = get.call_args.kwargs['params']
+    assert get.call_args.args[0] == 'https://archive-api.open-meteo.com/v1/archive'
+    assert set(params) == {'latitude', 'longitude', 'timezone', 'start_date', 'end_date',
+                           'hourly', 'wind_speed_unit'}
+    assert params['latitude'] == lat and params['longitude'] == lon
+    assert params['wind_speed_unit'] == 'ms' and params['timezone'] == 'UTC'
+    assert params['start_date'] == params['end_date'] == at.astimezone(timezone.utc).date().isoformat()
+    return result
+
+
+def archive_environment():
+    at = datetime.fromisoformat('2026-10-02T00:45:00+03:00')
+    raw = archive_data(at)
+    for k, series in raw['hourly'].items():
+        series.insert(0, '2026-10-01T20:00' if k == 'time' else 0)
+    client = service(key='', historical_weather=lambda lat, lon, t: archive_lookup(raw, t))
+    item = client.lookup(OWNER, 0, 30, at=at)['weather']
+    return dict(version=1, gps=gps(), weather=item,
+                capture=dict(at=at.isoformat(), source='exif', local=None))
+
+
+def test_open_meteo_utc_hour_and_layers_persist_without_api_key():
+    env = archive_environment()
+    item = env['weather']
+    assert item['status'] == 'ok' and item['source'] == 'Open-Meteo'
+    assert item['data_at'] == '2026-10-01T21:00:00+00:00'
+    assert item['value']['wind_speed_m_s'] == 2.41
+    assert item['soil_layers'][0] == dict(depth_cm=[0, 7], moisture_m3_m3=.27, temperature_c=16.1)
+    assert item['soil_layers'][-1]['depth_cm'] == [100, 255]
+    assert history.validate_snapshot(json.dumps(snapshot(env)), IMAGE)['environment'] == env
+
+
+@pytest.mark.parametrize('change', [
+    lambda w: w.update(kind='current'),
+    lambda w: w.update(data_at='2026-10-01T22:00:00Z'),
+    lambda w: w['soil_layers'][0].update(moisture_m3_m3=27),
+    lambda w: w['soil_layers'][1].update(depth_cm=[0, 7]),
+    lambda w: w['grid_point'].update(lon=200),
+])
+def test_bad_archive_snapshot_rejected(change):
+    env = archive_environment()
+    change(env['weather'])
+    with pytest.raises(ValueError):
+        validate_environment(env)
+
+
+@pytest.mark.parametrize('field,bad', [('wind_speed_10m', 'km/h'), ('soil_moisture_0_to_7cm', '%')])
+def test_open_meteo_rejects_bad_units(field, bad):
+    t = datetime.fromisoformat(AT)
+    raw = archive_data(t)
+    raw['hourly_units'][field] = bad
+    with pytest.raises(api.ProviderFailure) as err:
+        archive_lookup(raw, t)
+    assert err.value.reason == 'provider_invalid_response'
+
+
+def test_archive_no_coverage_and_partial_soil_without_fake_wind():
+    t = datetime.fromisoformat(AT)
+    raw = archive_data(t)
+    for name in raw['hourly']:
+        if name != 'time':
+            raw['hourly'][name] = [None]
+    with pytest.raises(api.ProviderFailure) as err:
+        archive_lookup(raw, t)
+    assert err.value.reason == 'no_coverage'
+    raw['hourly']['soil_temperature_0_to_7cm'] = [0]
+    value = archive_lookup(raw, t)
+    assert value['status'] == 'partial' and value['value']['wind_gust_m_s'] is None
+    assert value['soil_layers'][0]['temperature_c'] == 0
+    with pytest.raises(api.ProviderFailure) as err:
+        archive_lookup(raw, t + timedelta(hours=1))
+    assert err.value.reason == 'no_coverage'
+
+
+def test_archive_rate_limit_keeps_soilgrids_and_never_falls_back_to_current():
+    at = datetime.fromisoformat(AT)
+    current, archive = Mock(), Mock()
+    clock = [0]
+    client = service(weather=current, historical_weather=archive, clock=lambda: clock[0])
+    assert client._allow('archive_day', 3000, 3000, 86400)
+    clock[0] = 3600
+    data = client.lookup(OWNER, 0, 30, at=at)
+    assert data['weather']['reason'] == 'provider_rate_limited'
+    assert data['weather']['value'] is None and data['soil']['status'] == 'ok'
+    assert data['weather']['source'] == 'Open-Meteo'
+    current.assert_not_called()
+    archive.assert_not_called()
+    clock[0] = 86400
+    assert client._allow('archive_day', 1, 3000, 86400)
+
+
+def test_archive_missing_hour_does_not_mask_static_soil():
+    at = datetime.fromisoformat(AT)
+    raw = archive_data(at - timedelta(hours=1))
+    client = service(key='', historical_weather=lambda lat, lon, t: archive_lookup(raw, t))
+    data = client.lookup(OWNER, 0, 30, at=at)
+    assert data['weather']['reason'] == 'no_coverage' and data['soil']['status'] == 'ok'
+    validate_environment(dict(version=1, gps=gps(), weather=data['weather'], soil=data['soil'],
+                              capture=dict(at=AT, source='manual', local=None)))
+
+
+def test_history_uses_capture_time_and_never_uses_current_weather():
+    first = datetime(2025, 6, 9, 21, 30, tzinfo=timezone.utc)
+    second = first + timedelta(days=1)
+    def archive(lat, lon, at):
+        raw = archive_data(at)
+        raw['hourly']['wind_gusts_10m'] = [11 if at == first else None]
+        return archive_lookup(raw, at, lat, lon)
+    historical = Mock(side_effect=archive)
+    current = Mock(side_effect=AssertionError('current weather must not be used'))
+    client = api.EnvironmentService(weather=current, historical_weather=historical,
+                                    soil=lambda *_: None, key='test')
+    old = client.lookup(OWNER, 0, 30, at=first)
+    next_day = client.lookup(OWNER, 0, 30, at=second)
+    assert old['weather']['kind'] == 'historical'
+    assert old['weather']['value']['wind_gust_m_s'] == 11
+    assert next_day['weather']['value']['wind_gust_m_s'] is None
+    assert historical.call_count == 2
+    assert client.lookup(OWNER, 0, 30, at=first)['weather']['cached']
+    assert 'weather' not in client.lookup(OWNER, 0, 30, soil_only=True)
+    capture = {'at': first.isoformat(), 'local': None, 'source': 'exif'}
+    validate_environment({'version': 1, 'gps': gps(), 'capture': capture, **{
+        key: old[key] for key in ('weather', 'soil')
+    }})
+    with pytest.raises(ValueError, match='different photo time'):
+        validate_environment({'version': 1, 'gps': gps(), 'capture': capture,
+                              'weather': next_day['weather']})
+    current.assert_not_called()
+
+
+def test_weather_route_normalizes_offset_and_rejects_missing_timezone(monkeypatch):
+    app = FastAPI()
+    app.include_router(api.router)
+    app.dependency_overrides[api.current_user] = lambda: OWNER
+    service = Mock()
+    service.lookup.return_value = {'weather': {}}
+    monkeypatch.setattr(api, 'SERVICE', service)
+    client = TestClient(app)
+    path = '/v4/environment'
+    coords = {'lat': 0, 'lon': 30}
+    assert client.get(path, params={**coords, 'at': '2025-06-10T00:30:00+03:00'}).status_code == 200
+    assert service.lookup.call_args.kwargs['at'] == datetime(2025, 6, 9, 21, 30, tzinfo=timezone.utc)
+    assert client.get(path, params={**coords, 'at': '2025-06-10T00:30:00'}).status_code == 422
+    assert service.lookup.call_count == 1
+
+
+def test_stale_weather_for_new_photo_remains_unavailable():
+    now = datetime.now(timezone.utc)
+    client = api.EnvironmentService(
+        weather=lambda *_: ({'wind_speed_m_s': 5}, (now - timedelta(hours=2)).isoformat()),
+        soil=lambda *_: None, key='test')
+    item = client.lookup(OWNER, 0, 30, at=now, near_capture=True)['weather']
+    assert item['kind'] == 'current'
+    assert item['value'] is None
+    assert item['reason'] == 'weather_time_mismatch'
 
 
 def test_new_point_never_reuses_previous_weather_or_soil():

@@ -2,7 +2,7 @@
 
 Independent section-modulus implementation: M = effective_MOR * I / radius.
 The caller supplies effective strength, including any justified modifiers.
-No species defaults, empirical wind model or copied ForestGALES code is used.
+The optional load scenario uses a projected elliptical crown and explicit drag.
 Reference: Hale et al. 2015, doi:10.1016/j.envsoft.2015.01.016,
 stem-breakage expression; material/section applicability must be established
 separately. This is not whole-tree stability or experimental validation.
@@ -16,6 +16,8 @@ from typing import Any
 
 
 METHOD_ID = 'healthy_circular_section_mor_v1'
+WIND_METHOD_ID = 'reference_crown_ellipse_drag_v1'
+AIR_DENSITY_KG_M3 = 1.2
 _ORIGINS = {'measured', 'derived', 'external_prior', 'scenario_assumption'}
 
 
@@ -40,7 +42,7 @@ def _positive(value: Any, field: str) -> float:
     return number
 
 
-def _parameter(value: Any, field: str, unit: str) -> float:
+def _parameter(value: Any, field: str, unit: str, *, allow_zero=False) -> float:
     if not isinstance(value, dict) or value.get('unit') != unit:
         raise ScienceInputError('invalid_unit', field, f'Вычислительное ядро принимает {unit}.')
     if not isinstance(value.get('origin'), str) or value['origin'] not in _ORIGINS:
@@ -52,7 +54,10 @@ def _parameter(value: Any, field: str, unit: str) -> float:
     if value.get('uncertainty') is not None:
         raise ScienceInputError('undefined_uncertainty', field,
                                 'Неопределённость требует отдельного определения; неизвестная не равна нулю.')
-    return _positive(value.get('value'), field)
+    number = value.get('value')
+    if allow_zero and type(number) in (int, float) and number == 0:
+        return 0.0
+    return _positive(number, field)
 
 
 def _moment(diameter: float, strength: float) -> float:
@@ -67,11 +72,50 @@ def _moment(diameter: float, strength: float) -> float:
     return moment
 
 
-def section_capacity(inputs: Any) -> dict[str, Any]:
+def _wind_load(source, section_height, drag_coefficient, capacity):
+    width, height, base = (source[key] for key in ('crown_width_m', 'crown_height_m', 'crown_base_height_m'))
+    if section_height > base + 1e-8:
+        raise ScienceInputError('unsupported_section_height', 'section_height',
+                                'Для этого сценария сечение должно быть на уровне низа кроны или ниже.')
+    area = math.pi / 4 * width * height
+    center = base + height / 2
+    lever = center - section_height
+    scale = 0.5 * AIR_DENSITY_KG_M3 * drag_coefficient * area
+    if not all(math.isfinite(x) and x > 0 for x in (area, center, lever, scale)):
+        raise ScienceInputError('numerical_domain', 'wind_drag_coefficient',
+                                'Площадь, плечо или коэффициент вне расчётного диапазона.')
+
+    cases = {}
+    for key, speed in source['speeds_m_s'].items():
+        if speed is None:
+            cases[key] = None
+            continue
+        force = scale * speed * speed
+        moment = force * lever
+        ratio = capacity / moment if moment else None
+        if not math.isfinite(moment) or (speed > 0 and
+                (force <= 0 or ratio is None or not math.isfinite(ratio) or ratio <= 0)):
+            raise ScienceInputError('numerical_domain', 'wind_drag_coefficient',
+                                    'Полученная ветровая нагрузка вне расчётного диапазона.')
+        cases[key] = {'speed_m_s': speed, 'force_n': force, 'moment_nm': moment,
+                      'capacity_to_load_ratio': ratio}
+
+    return {
+        'method_id': WIND_METHOD_ID,
+        'crown_width_m': width, 'crown_height_m': height, 'crown_base_height_m': base,
+        'projected_crown_area_m2': area, 'crown_center_height_m': center,
+        'section_height_m': section_height, 'lever_arm_m': lever,
+        'air_density_kg_m3': AIR_DENSITY_KG_M3, 'drag_coefficient': drag_coefficient,
+        'weather': source['weather'], **cases,
+    }
+
+
+def section_capacity(inputs: Any, *, wind_source=None) -> dict[str, Any]:
     """Return a deterministic scenario without mutating supplied measurements."""
     if not isinstance(inputs, dict) or type(inputs.get('schema_version')) is not int or inputs['schema_version'] != 1:
         raise ScienceInputError('unsupported_schema', 'schema_version', 'Неподдержанная версия научных входов.')
-    allowed = {'schema_version', 'diameter', 'effective_mor', 'section_model', 'strength_definition'}
+    allowed = {'schema_version', 'diameter', 'effective_mor', 'section_model', 'strength_definition',
+               'section_height', 'applied_moment', 'wind_drag_coefficient'}
     if set(inputs) - allowed:
         raise ScienceInputError('unknown_field', 'inputs', 'Сценарий содержит неподдержанное поле.')
     if inputs.get('section_model') != 'healthy_solid_circular':
@@ -84,6 +128,26 @@ def section_capacity(inputs: Any) -> dict[str, Any]:
     diameter = _parameter(inputs.get('diameter'), 'diameter', 'm')
     strength = _parameter(inputs.get('effective_mor'), 'effective_mor', 'Pa')
     value = _moment(diameter, strength)
+    comparison = wind_load = None
+    if 'wind_drag_coefficient' in inputs:
+        if 'applied_moment' in inputs:
+            raise ScienceInputError('ambiguous_load', 'applied_moment',
+                                    'Выберите один режим нагрузки для сценария.')
+        height = _parameter(inputs.get('section_height'), 'section_height', 'm', allow_zero=True)
+        drag = _parameter(inputs['wind_drag_coefficient'], 'wind_drag_coefficient', '1')
+        if wind_source is None:
+            raise ScienceInputError('missing_wind_source', 'wind_drag_coefficient',
+                                    'Нужны разметка кроны с эталоном и ветер в исходной версии отчёта.')
+        wind_load = _wind_load(wind_source, height, drag, value)
+    elif 'section_height' in inputs or 'applied_moment' in inputs:
+        height = _parameter(inputs.get('section_height'), 'section_height', 'm', allow_zero=True)
+        load = _parameter(inputs.get('applied_moment'), 'applied_moment', 'N m')
+        ratio = value / load
+        if not math.isfinite(ratio) or ratio <= 0:
+            raise ScienceInputError('numerical_domain', 'applied_moment',
+                                    'Нагрузка вне поддержанного численного диапазона.')
+        comparison = {'section_height_m': height, 'applied_moment_nm': load,
+                      'capacity_to_load_ratio': ratio}
     try:
         canonical = json.dumps(inputs, sort_keys=True, ensure_ascii=False,
                                separators=(',', ':'), allow_nan=False)
@@ -98,6 +162,8 @@ def section_capacity(inputs: Any) -> dict[str, Any]:
         'input_sha256': hashlib.sha256(canonical.encode('utf-8')).hexdigest(),
         'input_snapshot': json.loads(canonical),
         'capacity_nm': value,
+        **({'load_comparison': comparison} if comparison is not None else {}),
+        **({'wind_load': wind_load} if wind_load is not None else {}),
         'unit': 'N m',
         'quantity': 'single_section_bending_capacity',
         'validation_status': 'scenario_software_only',
@@ -112,7 +178,9 @@ def section_capacity(inputs: Any) -> dict[str, Any]:
         'limitations': [
             'Результат относится только к одному заданному круглому сечению и effective MOR.',
             'Не оценивает скрытые дефекты, другие сечения, корни, кручение или сжатие.',
-            'Не определяет нагрузку, критический ветер, beta или вероятность отказа.',
+            ('Критический ветер, β и вероятность отказа требуют отдельного расчёта.'
+             if wind_load is not None else
+             'Не определяет нагрузку, критический ветер, beta или вероятность отказа.'),
             'Не подтверждает пригодность введённых свойств конкретному дереву.',
         ],
     }

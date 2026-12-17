@@ -32,6 +32,26 @@ class CircularSectionCapacityTests(unittest.TestCase):
         self.assertEqual(result['validation_status'], 'scenario_software_only')
         self.assertIsNone(result['uncertainty_interval'])
 
+    def test_explicit_moment_comparison_and_legacy_shape(self):
+        value = scenario(mor=40_000_000)
+        self.assertNotIn('load_comparison', section_capacity(value))
+        value.update(
+            section_height={'value': 0, 'unit': 'm', 'origin': 'scenario_assumption',
+                            'source': 'Basal section'},
+            applied_moment={'value': 10_000, 'unit': 'N m', 'origin': 'scenario_assumption',
+                            'source': 'Explicit reference scenario'},
+        )
+        result = section_capacity(value)['load_comparison']
+        self.assertEqual(result['section_height_m'], 0)
+        self.assertEqual(result['applied_moment_nm'], 10_000)
+        self.assertAlmostEqual(result['capacity_to_load_ratio'], math.pi)
+        value['applied_moment']['value'] = 0
+        with self.assertRaises(ScienceInputError):
+            section_capacity(value)
+        value.pop('applied_moment')
+        with self.assertRaises(ScienceInputError):
+            section_capacity(value)
+
     def test_diameter_cubed_and_strength_linear(self):
         a = section_capacity(scenario())['capacity_nm']
         self.assertAlmostEqual(section_capacity(scenario(.4))['capacity_nm'], 8*a)

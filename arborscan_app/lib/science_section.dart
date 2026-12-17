@@ -1,6 +1,7 @@
 /// Contract of one explicit server-calculated section scenario. No mechanical
 /// calculation, species lookup or photo-derived strength is performed here.
 const sectionMethodId = 'healthy_circular_section_mor_v1';
+const sectionWindMethodId = 'reference_crown_ellipse_drag_v1';
 bool sectionVersionId(dynamic value) =>
     value is String &&
     RegExp(r'^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$')
@@ -13,12 +14,16 @@ const sectionOrigins = {
 };
 
 Map<String, dynamic> sectionInputs(Map<String, dynamic> form) {
-  double number(String key) {
+  double number(String key, {bool allowZero = false}) {
     final parsed =
         double.tryParse('${form[key] ?? ''}'.trim().replaceAll(',', '.'));
-    if (parsed == null || !parsed.isFinite || parsed <= 0) {
-      throw const FormatException(
-          'Введите конечные положительные диаметр и прочность.');
+    if (parsed == null ||
+        !parsed.isFinite ||
+        parsed < 0 ||
+        (!allowZero && parsed == 0)) {
+      throw FormatException(allowZero
+          ? 'Введите конечную неотрицательную высоту сечения.'
+          : 'Введите конечное положительное значение.');
     }
     return parsed;
   }
@@ -50,8 +55,33 @@ Map<String, dynamic> sectionInputs(Map<String, dynamic> form) {
       throw const FormatException('Укажите происхождение каждой величины.');
     }
   }
+  final reportWind = form['use_report_wind'] == true;
+  final compare = !reportWind &&
+      ['load_text', 'load_source']
+          .any((key) => '${form[key] ?? ''}'.trim().isNotEmpty);
   return {
     'schema_version': 1,
+    if (reportWind || compare)
+      'section_height': {
+        'value': number('section_height_text', allowZero: true),
+        'unit': 'm',
+        'origin': 'scenario_assumption',
+        'source': 'Высота сечения, заданная пользователем',
+      },
+    if (reportWind)
+      'wind_drag_coefficient': {
+        'value': number('wind_drag_text'),
+        'unit': '1',
+        'origin': 'scenario_assumption',
+        'source': 'Коэффициент сопротивления кроны, заданный пользователем',
+      },
+    if (compare)
+      'applied_moment': {
+        'value': number('load_text'),
+        'unit': 'N m',
+        'origin': 'scenario_assumption',
+        'source': source('load_source', 512),
+      },
     'diameter': {
       'value': d,
       'unit': 'm',
@@ -90,6 +120,107 @@ class SectionScienceResult {
   final Map<String, dynamic> raw;
   final double capacityNm;
   const SectionScienceResult._(this.raw, this.capacityNm);
+  Map<String, dynamic>? get comparison => raw['load_comparison'] is Map
+      ? Map<String, dynamic>.from(raw['load_comparison'] as Map)
+      : null;
+
+  List<String> get windSummaries {
+    final wind = raw['wind_load'];
+    if (wind is! Map) return const [];
+    String summary(String label, Map item) {
+      final ratio = item['capacity_to_load_ratio'];
+      final comparison = ratio is num
+          ? ' · сопротивление / нагрузка ${ratio.toStringAsPrecision(4)}'
+          : '';
+      return '$label, ${item['speed_m_s']} м/с · сила ${(item['force_n'] as num).toStringAsFixed(2)} Н · '
+          'момент ${(item['moment_nm'] as num).toStringAsFixed(2)} Н·м$comparison.';
+    }
+
+    return [
+      for (final (key, label) in [
+        ('ordinary', 'Обычный ветер'),
+        ('gust', 'Порыв')
+      ])
+        if (wind[key] case final Map item)
+          summary(label, item)
+        else
+          '$label · скорость в отчёте отсутствует.',
+    ];
+  }
+
+  static bool _validWind(dynamic value, Map inputs, num capacity) {
+    if (value is! Map || value['method_id'] != sectionWindMethodId) {
+      return false;
+    }
+    bool positive(dynamic v) => v is num && v.isFinite && v > 0;
+    bool nonnegative(dynamic v) => v is num && v.isFinite && v >= 0;
+    bool close(num actual, num expected) =>
+        expected.isFinite &&
+        (actual - expected).abs() <= 1e-12 * (expected.abs() + 1);
+    final height = inputs['section_height'];
+    final cd = inputs['wind_drag_coefficient'];
+    final weather = value['weather'];
+    if (height is! Map ||
+        height['unit'] != 'm' ||
+        !nonnegative(height['value']) ||
+        cd is! Map ||
+        cd['unit'] != '1' ||
+        !positive(cd['value']) ||
+        value['section_height_m'] != height['value'] ||
+        value['drag_coefficient'] != cd['value'] ||
+        weather is! Map ||
+        (weather['source'] != 'OpenWeather' &&
+            !(weather['source'] == 'Open-Meteo' &&
+                weather['kind'] == 'historical')) ||
+        !['historical', 'current'].contains(weather['kind']) ||
+        weather['data_at'] is! String ||
+        DateTime.tryParse(weather['data_at']) == null ||
+        !nonnegative(value['crown_base_height_m']) ||
+        ![
+          'crown_width_m',
+          'crown_height_m',
+          'projected_crown_area_m2',
+          'crown_center_height_m',
+          'lever_arm_m',
+          'air_density_kg_m3'
+        ].every((key) => positive(value[key]))) {
+      return false;
+    }
+    final base = value['crown_base_height_m'] as num;
+    final center = value['crown_center_height_m'] as num;
+    final lever = value['lever_arm_m'] as num;
+    final sectionHeight = height['value'] as num;
+    if (sectionHeight > base + 1e-8 ||
+        !close(center, base + (value['crown_height_m'] as num) / 2) ||
+        !close(lever, center - sectionHeight)) {
+      return false;
+    }
+    bool hasCase = false;
+    for (final key in ['ordinary', 'gust']) {
+      if (!value.containsKey(key)) return false;
+      final item = value[key];
+      if (item == null) continue;
+      if (item is! Map ||
+          !['speed_m_s', 'force_n', 'moment_nm']
+              .every((name) => nonnegative(item[name]))) {
+        return false;
+      }
+      final force = item['force_n'] as num;
+      final moment = item['moment_nm'] as num;
+      final ratio = item['capacity_to_load_ratio'];
+      if (item['speed_m_s'] == 0) {
+        if (force != 0 || moment != 0 || ratio != null) return false;
+      } else if (force <= 0 ||
+          moment <= 0 ||
+          !positive(ratio) ||
+          !close(moment, force * lever) ||
+          !close(ratio as num, capacity / moment)) {
+        return false;
+      }
+      hasCase = true;
+    }
+    return hasCase;
+  }
 
   static SectionScienceResult? parse(dynamic value) {
     if (value is! Map || value.keys.any((key) => key is! String)) return null;
@@ -139,15 +270,73 @@ class SectionScienceResult {
     for (final key in ['result_id', 'source_version_id']) {
       if (!sectionVersionId(map[key])) return null;
     }
+    final comparison = map['load_comparison'];
+    if (map['wind_load'] != null ||
+        inputs.containsKey('wind_drag_coefficient')) {
+      if (comparison != null ||
+          inputs.containsKey('applied_moment') ||
+          !_validWind(map['wind_load'], inputs, capacity)) {
+        return null;
+      }
+    } else if (comparison != null ||
+        inputs.containsKey('section_height') ||
+        inputs.containsKey('applied_moment')) {
+      if (comparison is! Map ||
+          !parameter(inputs['applied_moment'], 'N m') ||
+          inputs['section_height'] is! Map) {
+        return null;
+      }
+      final heightInput = inputs['section_height'] as Map;
+      final height = heightInput['value'];
+      final load = (inputs['applied_moment'] as Map)['value'] as num;
+      final ratio = comparison['capacity_to_load_ratio'];
+      if (height is! num ||
+          !height.isFinite ||
+          height < 0 ||
+          heightInput['unit'] != 'm' ||
+          comparison['section_height_m'] != height ||
+          comparison['applied_moment_nm'] != load ||
+          ratio is! num ||
+          !ratio.isFinite ||
+          ratio <= 0 ||
+          (ratio / (capacity / load) - 1).abs() > 1e-12) {
+        return null;
+      }
+    }
     return SectionScienceResult._(map, capacity.toDouble());
   }
 
-  List<String> get lines {
+  List<String> get lines => [
+        'Расчётный предельный момент заданного сечения: ${capacityNm.toStringAsFixed(2)} Н·м.',
+        ...windSummaries,
+        ...detailLines,
+      ];
+
+  List<String> get detailLines {
     final inputs = raw['input_snapshot'] as Map;
     final diameter = inputs['diameter'] as Map;
     final strength = inputs['effective_mor'] as Map;
+    final load = comparison;
+    final wind = raw['wind_load'] as Map?;
     return [
-      'Расчётный предельный момент заданного сечения: ${capacityNm.toStringAsFixed(2)} Н·м.',
+      if (wind != null) ...[
+        'Площадь проекции кроны: ${(wind['projected_crown_area_m2'] as num).toStringAsFixed(2)} м². '
+            'Эллипс по ширине ${(wind['crown_width_m'] as num).toStringAsFixed(2)} м и высоте ${(wind['crown_height_m'] as num).toStringAsFixed(2)} м.',
+        'Высота сечения: ${wind['section_height_m']} м. Центр проекции кроны: ${(wind['crown_center_height_m'] as num).toStringAsFixed(2)} м. '
+            'Плечо: ${(wind['lever_arm_m'] as num).toStringAsFixed(2)} м.',
+        'Плотность воздуха принята ${wind['air_density_kg_m3']} кг/м³. Коэффициент сопротивления Cd задан: ${wind['drag_coefficient']}.',
+        'Ветер: ${wind['weather']['source']}, ${wind['weather']['kind'] == 'historical' ? 'архив' : 'текущий снимок'}, '
+            '${wind['weather']['data_at']}${wind['weather']['wind_direction_deg'] == null ? '' : ', направление ${wind['weather']['wind_direction_deg']}°'}.',
+        if (wind['weather']['request_at'] != null)
+          'Время запроса погоды: ${wind['weather']['request_at']}.',
+        'Допущения: фото показывает проекцию поперёк потока, ветер из отчёта принят за ветер у открытой кроны. '
+            'Сила приложена к центру проекции. Вклад ствола, экранирование и динамический отклик не учтены.',
+      ],
+      if (load != null) ...[
+        'Высота сечения: ${load['section_height_m']} м.',
+        'Заданный момент нагрузки: ${load['applied_moment_nm']} Н·м. Источник: ${inputs['applied_moment']['source']}.',
+        'Сопротивление / заданная нагрузка: ${(load['capacity_to_load_ratio'] as num).toStringAsPrecision(4)}.',
+      ],
       'Сценарий: здоровое сплошное круглое сечение; M = effective MOR × π × d³ / 32.',
       'Это не устойчивость дерева целиком, не критический ветер, не β и не оценка безопасности.',
       'Диаметр: ${diameter['value']} м. Источник: ${diameter['source']}.',

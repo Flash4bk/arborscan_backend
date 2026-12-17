@@ -94,6 +94,103 @@ void main() {
     expect(
         surveyPointFromExif(Uint8List.fromList(im.encodePng(image))), isNull);
   });
+  test('capture time survives without GPS and is used in the weather query',
+      () async {
+    final image = im.Image(width: 8, height: 8);
+    image.exif.exifIfd[0x9003] = im.IfdValueAscii('2025:11:03 00:30:00');
+    image.exif.exifIfd[0x9011] = im.IfdValueAscii('+03:00');
+    final meta = surveyPhotoFromExif(Uint8List.fromList(im.encodeJpg(image)));
+    expect(meta.point, isNull);
+    expect(meta.capture.at, DateTime.utc(2025, 11, 2, 21, 30));
+    final service = EnvironmentService(
+        checkSession: (_) async {},
+        clientFactory: () => MockClient((req) async {
+              expect(req.url.queryParameters['at'], '2025-11-02T21:30:00.000Z');
+              expect(
+                  req.url.queryParameters.containsKey('near_capture'), isFalse);
+              final payload = response(point);
+              final weather = payload['weather'] as Map;
+              weather['kind'] = 'historical';
+              weather['request_at'] = '2025-11-02T21:30:00+00:00';
+              return http.Response(jsonEncode(payload), 200);
+            }));
+    final controller = SurveyEnvironmentController();
+    controller.setPhoto(null, meta.capture);
+    controller.setPoint(point);
+    await controller.refresh('test', service: service);
+    expect(controller.snapshot['weather']['kind'], 'historical');
+    expect(controller.snapshot['capture']['source'], 'exif');
+    controller.dispose();
+  });
+
+  test(
+      'JPEG coordinates and offset select the archived UTC hour and reject another hour',
+      () async {
+    final image = im.Image(width: 8, height: 8);
+    image.exif.gpsIfd[1] = im.IfdValueAscii('N');
+    image.exif.gpsIfd[3] = im.IfdValueAscii('E');
+    for (final tag in [2, 4]) {
+      image.exif.gpsIfd[tag] = im.IfdValueRational.list(
+          (tag == 2 ? [53, 54, 0] : [27, 33, 0])
+              .map((v) => im.IfdValueRational(v, 1).toRational())
+              .toList());
+    }
+    image.exif.exifIfd[0x9003] = im.IfdValueAscii('2026:10:02 00:45:00');
+    image.exif.exifIfd[0x9011] = im.IfdValueAscii('+03:00');
+    final meta = surveyPhotoFromExif(Uint8List.fromList(im.encodeJpg(image)));
+    var hour = '2026-10-01T21:00:00Z';
+    final service = EnvironmentService(
+        checkSession: (_) async {},
+        clientFactory: () => MockClient((req) async {
+              final params = req.url.queryParameters;
+              expect(params['at'], '2026-10-01T21:45:00.000Z');
+              expect(double.parse(params['lat']!), closeTo(53.9, .00001));
+              expect(double.parse(params['lon']!), closeTo(27.55, .00001));
+              final payload = response(meta.point!);
+              payload['weather'] = <String, dynamic>{
+                ...payload['weather'] as Map,
+                'kind': 'historical',
+                'source': 'Open-Meteo',
+                'request_at': params['at'],
+                'data_at': hour,
+                'soil_layers': [
+                  {
+                    'depth_cm': [0, 7],
+                    'moisture_m3_m3': .27
+                  }
+                ],
+              };
+              return http.Response(jsonEncode(payload), 200);
+            }));
+    final saved =
+        await service.current('test', meta.point!, capture: meta.capture);
+    expect(saved['weather']['soil_layers'][0]['moisture_m3_m3'], .27);
+    hour = '2026-10-01T22:00:00Z';
+    await expectLater(
+        service.current('test', meta.point!, capture: meta.capture),
+        throwsFormatException);
+  });
+
+  test(
+      'missing offset requests soil only and ignores old server current weather',
+      () async {
+    const capture = SurveyCapture(null, '2025-11-03T00:30:00', 'exif');
+    final service = EnvironmentService(
+        checkSession: (_) async {},
+        clientFactory: () => MockClient((req) async {
+              expect(req.url.queryParameters['soil_only'], 'true');
+              expect(req.url.queryParameters.containsKey('at'), isFalse);
+              return http.Response(jsonEncode(response(point)), 200);
+            }));
+    final snapshot = await service.current('test', point, capture: capture);
+    expect(snapshot['weather'], isNull);
+    expect(snapshot['soil']['source'], 'SoilGrids');
+    expect(SurveyCapture.fromManual('2025-02-31 14:30+03:00'), isNull);
+    expect(SurveyCapture.fromManual('2025-02-21 14:30'), isNull);
+    expect(SurveyCapture.fromManual('2025-02-21 14:30+03:00')?.at,
+        DateTime.utc(2025, 2, 21, 11, 30));
+  });
+
   test(
       'changing point and account reject late conditions, saved copy immutable',
       () async {

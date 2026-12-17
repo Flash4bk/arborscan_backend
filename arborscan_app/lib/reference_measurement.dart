@@ -94,6 +94,9 @@ class ReferenceMeasurement {
 
   double? get crownHeightM =>
       crownHeight.isEmpty ? null : projection(crownHeight);
+  double? get crownBaseM => crownHeight.isEmpty
+      ? null
+      : math.max(0.0, math.min(level(crownHeight[0]), level(crownHeight[1])));
   double? get trunkM => trunk.isEmpty || trunkAxis.isEmpty
       ? null
       : (vector(trunk).dx * vector(trunkAxis).dy -

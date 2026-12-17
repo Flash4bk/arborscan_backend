@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'analyze_page.dart';
 import 'app_navigation.dart';
+import 'calculations_page.dart';
 import 'corrections_service.dart';
 import 'history_tab_page.dart';
 import 'map_page.dart';
@@ -21,22 +22,27 @@ class _AppRootState extends State<AppRoot> {
   late Widget _analyzePage;
   late final Widget _historyPage;
   late final Widget _mapPage;
+  late final Widget _calculationsPage;
   late final Widget _profilePage;
 
   List<Widget> get _pages => [
         _analyzePage,
         _historyPage,
         _mapPage,
+        _calculationsPage,
         _profilePage,
       ];
 
   @override
   void initState() {
     super.initState();
-    _analyzePage =
-        ArborScanPage(key: UniqueKey(), onOpenProfile: () => _selectTab(3));
+    _analyzePage = ArborScanPage(
+      key: UniqueKey(),
+      onOpenProfile: () => _selectTab(AppNavigation.profileTab),
+    );
     _historyPage = const HistoryTabPage();
     _mapPage = const MapPage();
+    _calculationsPage = CalculationsPage(onStartAnalysis: () => _selectTab(0));
     _profilePage = ProfilePage(onAuthChanged: _handleAuthChanged);
   }
 
@@ -46,8 +52,10 @@ class _AppRootState extends State<AppRoot> {
     setState(() {
       // Пересоздаём только экран анализа, чтобы он перечитал роль и токен,
       // не затрагивая дизайн и состояние остальных вкладок.
-      _analyzePage =
-          ArborScanPage(key: UniqueKey(), onOpenProfile: () => _selectTab(3));
+      _analyzePage = ArborScanPage(
+        key: UniqueKey(),
+        onOpenProfile: () => _selectTab(AppNavigation.profileTab),
+      );
     });
   }
 
@@ -76,6 +84,8 @@ class _AppRootState extends State<AppRoot> {
               icon: Icon(Icons.schedule_outlined), label: 'История'),
           NavigationDestination(
               icon: Icon(Icons.location_on_outlined), label: 'Карта'),
+          NavigationDestination(
+              icon: Icon(Icons.calculate_outlined), label: 'Расчёты'),
           NavigationDestination(
               icon: Icon(Icons.person_outline), label: 'Профиль'),
         ],

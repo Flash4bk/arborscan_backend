@@ -1,0 +1,146 @@
+{
+  "scope": "Local FastAPI TestClient with test authentication, manual coordinates and time, real archive calls, SoilGrids stubbed. Snapshot validation and cached repeat passed. No production API deployment or real photograph.",
+  "source": "https://open-meteo.com/",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "changes": "Selected UTC hours and four layers, renamed fields.",
+  "records": [
+    {
+      "example_time": "2026-10-01T15:23:00+03:00",
+      "weather": {
+        "value": {
+          "temperature_c": 17.9,
+          "wind_speed_m_s": 2.41,
+          "wind_gust_m_s": 6.4,
+          "wind_direction_deg": 77,
+          "pressure_hpa": 1036.6,
+          "relative_humidity_pct": 57
+        },
+        "source": "Open-Meteo",
+        "retrieved_at": "2026-12-17T14:54:55.078178+00:00",
+        "data_at": "2026-10-01T12:00:00+00:00",
+        "kind": "historical",
+        "request_point": {
+          "lat": 53.9006,
+          "lon": 27.559
+        },
+        "status": "ok",
+        "reason": null,
+        "cached": false,
+        "attribution": "Open-Meteo https://open-meteo.com/ · CC BY 4.0 · почасовой архив",
+        "limitations": [
+          "Модельная оценка для ячейки на начало часа съёмки по UTC. Ветер на высоте 10 м.",
+          "Влажность почвы — объёмная доля воды. Устойчивость дерева по ней не определяется."
+        ],
+        "units": "C_m/s_degrees_hPa_percent",
+        "request_at": "2026-10-01T12:23:00+00:00",
+        "grid_point": {
+          "lat": 53.884007,
+          "lon": 27.625483
+        },
+        "soil_layers": [
+          {
+            "depth_cm": [
+              0,
+              7
+            ],
+            "moisture_m3_m3": 0.27,
+            "temperature_c": 16.1
+          },
+          {
+            "depth_cm": [
+              7,
+              28
+            ],
+            "moisture_m3_m3": 0.325,
+            "temperature_c": 12.6
+          },
+          {
+            "depth_cm": [
+              28,
+              100
+            ],
+            "moisture_m3_m3": 0.353,
+            "temperature_c": 12.9
+          },
+          {
+            "depth_cm": [
+              100,
+              255
+            ],
+            "moisture_m3_m3": 0.314,
+            "temperature_c": 14.6
+          }
+        ]
+      }
+    },
+    {
+      "example_time": "2025-11-03T00:30:00+03:00",
+      "weather": {
+        "value": {
+          "temperature_c": 8.2,
+          "wind_speed_m_s": 3.49,
+          "wind_gust_m_s": 7.9,
+          "wind_direction_deg": 155,
+          "pressure_hpa": 1015.2,
+          "relative_humidity_pct": 84
+        },
+        "source": "Open-Meteo",
+        "retrieved_at": "2026-12-17T14:54:57.538104+00:00",
+        "data_at": "2025-11-02T21:00:00+00:00",
+        "kind": "historical",
+        "request_point": {
+          "lat": 53.9006,
+          "lon": 27.559
+        },
+        "status": "ok",
+        "reason": null,
+        "cached": false,
+        "attribution": "Open-Meteo https://open-meteo.com/ · CC BY 4.0 · почасовой архив",
+        "limitations": [
+          "Модельная оценка для ячейки на начало часа съёмки по UTC. Ветер на высоте 10 м.",
+          "Влажность почвы — объёмная доля воды. Устойчивость дерева по ней не определяется."
+        ],
+        "units": "C_m/s_degrees_hPa_percent",
+        "request_at": "2025-11-02T21:30:00+00:00",
+        "grid_point": {
+          "lat": 53.884007,
+          "lon": 27.625483
+        },
+        "soil_layers": [
+          {
+            "depth_cm": [
+              0,
+              7
+            ],
+            "moisture_m3_m3": 0.294,
+            "temperature_c": 7.1
+          },
+          {
+            "depth_cm": [
+              7,
+              28
+            ],
+            "moisture_m3_m3": 0.32,
+            "temperature_c": 7.2
+          },
+          {
+            "depth_cm": [
+              28,
+              100
+            ],
+            "moisture_m3_m3": 0.353,
+            "temperature_c": 8.7
+          },
+          {
+            "depth_cm": [
+              100,
+              255
+            ],
+            "moisture_m3_m3": 0.329,
+            "temperature_c": 12.1
+          }
+        ]
+      }
+    }
+  ]
+}

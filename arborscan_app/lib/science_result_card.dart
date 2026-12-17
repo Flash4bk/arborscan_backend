@@ -24,6 +24,14 @@ class ScienceResultCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.headlineSmall),
                         const Text(
                             'Расчётный предельный момент заданного здорового круглого сечения.'),
+                        if (parsed.comparison case final comparison?)
+                          Text(
+                              'Сопротивление / нагрузка: ${(comparison['capacity_to_load_ratio'] as num).toStringAsPrecision(4)}'),
+                        for (final summary in parsed.windSummaries)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(summary),
+                          ),
                         const SizedBox(height: 8),
                         const Text(
                             'Программный сценарий. Полевая точность не подтверждена; устойчивость дерева целиком, β и критический ветер не определены.'),
@@ -31,7 +39,7 @@ class ScienceResultCard extends StatelessWidget {
                             tilePadding: EdgeInsets.zero,
                             title: const Text('Входы, источники и метод'),
                             children: [
-                              for (final line in parsed.lines.skip(1))
+                              for (final line in parsed.detailLines)
                                 Padding(
                                     padding: const EdgeInsets.only(bottom: 8),
                                     child: SelectableText(line))

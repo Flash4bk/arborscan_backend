@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:arborscan_app/app_navigation.dart';
+import 'package:arborscan_app/app_root.dart';
 import 'package:arborscan_app/app_theme.dart';
 import 'package:arborscan_app/history_tab_page.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,40 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Calculations tab opens the guide and returns to analysis',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(2),
+        ),
+        child: child!,
+      ),
+      home: const AppRoot(),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Расчёты'));
+    await tester.pumpAndSettle();
+    expect(find.text('Расчёты дерева'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Инструкция по анализу'), 200);
+    await tester.tap(find.text('Инструкция по анализу'));
+    await tester.pumpAndSettle();
+    expect(find.text('Сделайте или выберите снимок'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Начать анализ'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Retained history refreshes on activation and preserves filters',
       (tester) async {
     const token = 'synthetic-history-session';

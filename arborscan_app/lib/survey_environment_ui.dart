@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'archive_soil.dart';
 import 'corrections_service.dart';
 import 'location_service.dart';
 import 'survey_environment.dart';
@@ -13,6 +15,9 @@ class EnvironmentSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final point = SurveyPoint.fromJson(snapshot['gps']);
+    final capture = SurveyCapture.fromJson(snapshot['capture']);
+    final weather = surveyMap(snapshot['weather']);
+    final layers = archiveSoilRows(weather);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(point?.coordinates ?? 'Место не указано',
           style: Theme.of(context).textTheme.titleMedium),
@@ -30,12 +35,45 @@ class EnvironmentSummary extends StatelessWidget {
           const Text('Приблизительная геолокация'),
         if (point.observedAt != null)
           Text('Время положения: ${point.observedAt}'),
-        if (point.capturedLocal != null)
+        if (capture == null && point.capturedLocal != null)
           Text('Время EXIF: ${point.capturedLocal} (часовой пояс неизвестен)'),
       ],
+      if (capture?.at != null)
+        Text('Время съёмки (UTC) ${capture!.at!.toIso8601String()}'
+            '${capture.source == 'camera_return' ? ' · приблизительно, по возврату из камеры' : ''}')
+      else if (capture?.local != null)
+        Text('Время EXIF ${capture!.local} · укажите часовой пояс')
+      else if (capture != null)
+        const Text('Укажите дату и время съёмки для поиска погоды'),
       for (final key in ['weather', 'soil'])
         if (snapshot[key] is Map)
           _Conditions(keyName: key, data: surveyMap(snapshot[key])),
+      if (layers.isNotEmpty)
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Влажность и температура почвы'),
+          subtitle: Text('Open-Meteo · ${weather['data_at']}'),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final line in layers) Text(line),
+            const Text(
+                'Модельная оценка для ячейки. Прочность грунта и состояние корней требуют обследования.'),
+          ],
+        ),
+      if (weather['source'] == 'Open-Meteo')
+        TextButton(
+          onPressed: () async {
+            final opened =
+                await launchUrl(Uri.parse('https://open-meteo.com/'));
+            if (!opened && context.mounted) {
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                const SnackBar(
+                    content: Text('Адрес источника https://open-meteo.com/')),
+              );
+            }
+          },
+          child: const Text('Данные Open-Meteo · CC BY 4.0'),
+        ),
     ]);
   }
 }
@@ -75,14 +113,23 @@ class _Conditions extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (weather) ...[
-                      const Text(
-                          'Текущая погода на момент запроса. Это не архив погоды на дату съёмки.'),
+                      Text(switch (data['kind']) {
+                        'historical' when data['source'] == 'Open-Meteo' =>
+                          'Почасовой архив. Ветер на высоте 10 м по модели для ячейки.',
+                        'historical' => 'Архив погоды на время съёмки',
+                        'current' when data['request_at'] != null =>
+                          'Текущая погода, близкая ко времени съёмки',
+                        _ =>
+                          'Текущая погода на момент запроса. Это не архив погоды на дату съёмки.',
+                      }),
+                      if (data['request_at'] != null)
+                        Text('Время запроса (UTC) ${data['request_at']}'),
                       for (final entry in fields.entries)
                         Text(
                             '${entry.value.$1}: ${value[entry.key] ?? 'нет данных'}${value[entry.key] == null ? '' : ' ${entry.value.$2}'}'),
                     ] else ...[
                       const Text(
-                          'Оценка модели сетки, не измерение у корней дерева.'),
+                          'Состав почвы по модели SoilGrids. Дата съёмки на эти свойства не влияет.'),
                       if (value['properties'] is List)
                         for (final raw in value['properties'])
                           Text(
@@ -220,6 +267,21 @@ class _SurveyEnvironmentEditorState extends State<SurveyEnvironmentEditor> {
     }
   }
 
+  Future<void> _captureTime() async {
+    final generation = CorrectionsService.authChanges.value;
+    final before = widget.controller.capture;
+    final capture = await showDialog<SurveyCapture>(
+        context: context,
+        builder: (_) => _CaptureTimeDialog(initial: before?.local));
+    if (mounted &&
+        capture != null &&
+        generation == CorrectionsService.authChanges.value &&
+        widget.controller.capture?.at == before?.at &&
+        widget.controller.capture?.local == before?.local) {
+      widget.controller.setCapture(capture);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: widget.controller,
@@ -248,23 +310,41 @@ class _SurveyEnvironmentEditorState extends State<SurveyEnvironmentEditor> {
                   TextButton(
                       onPressed: active
                           ? () {
-                              final point =
-                                  surveyPointFromExif(widget.original!);
-                              if (point == null) {
-                                setState(() => _message =
-                                    'В оригинале нет доступных GPS-данных JPEG EXIF. Можно указать точку вручную.');
-                              } else {
-                                c.setPoint(point);
-                                setState(() => _message = null);
+                              final metadata =
+                                  surveyPhotoFromExif(widget.original!);
+                              final point = metadata.point;
+                              final time = c.capture;
+                              final readTime = time?.isCamera != true &&
+                                  (metadata.capture.local != null ||
+                                      time == null);
+                              if (point != null) {
+                                if (readTime) {
+                                  c.setPhoto(point, metadata.capture);
+                                } else {
+                                  c.setPoint(point);
+                                }
+                              } else if (readTime &&
+                                  metadata.capture.local != null) {
+                                c.setCapture(metadata.capture);
                               }
+                              setState(() => _message = point == null
+                                  ? 'Координаты EXIF недоступны. Проверьте доступ к месту съёмки или укажите точку вручную.'
+                                  : null);
                             }
                           : null,
                       child: const Text('Взять из EXIF')),
+                if (c.capture != null || c.point != null)
+                  TextButton(
+                      onPressed: active ? _captureTime : null,
+                      child: const Text('Время съёмки')),
                 if (c.point != null)
                   TextButton(
                       onPressed: active ? () => c.setPoint(null) : null,
                       child: const Text('Убрать место')),
               ]),
+              if (c.point != null && c.capture?.at != null)
+                const Text(
+                    'Для архива сервер передаст Open-Meteo координаты и дату по UTC. Фото в сервис погоды не отправляется.'),
               if (c.point != null)
                 OutlinedButton.icon(
                     onPressed: active
@@ -285,13 +365,67 @@ class _SurveyEnvironmentEditorState extends State<SurveyEnvironmentEditor> {
                         : const Icon(Icons.cloud_outlined),
                     label: Text(c.busy
                         ? 'Получение условий…'
-                        : 'Получить текущие условия')),
+                        : c.capture == null
+                            ? 'Получить текущие условия'
+                            : c.capture!.at == null
+                                ? 'Получить почву по точке'
+                                : 'Получить погоду на время съёмки и почву')),
               if (_message != null) Text(_message!),
               if (c.error != null) Text(c.error!),
               const Text(
                   'Условия сохраняются снимком. Получение погоды и почвы необязательно для анализа.'),
             ]));
       });
+}
+
+class _CaptureTimeDialog extends StatefulWidget {
+  final String? initial;
+  const _CaptureTimeDialog({this.initial});
+
+  @override
+  State<_CaptureTimeDialog> createState() => _CaptureTimeDialogState();
+}
+
+class _CaptureTimeDialogState extends State<_CaptureTimeDialog> {
+  late final _time =
+      TextEditingController(text: widget.initial?.replaceFirst('T', ' '));
+  String? _error;
+
+  @override
+  void dispose() {
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Время съёмки'),
+        content: TextField(
+          controller: _time,
+          decoration: InputDecoration(
+            labelText: 'Дата, точное время и смещение UTC',
+            hintText: '2025-08-21 14:30+03:00',
+            errorText: _error,
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Отмена')),
+          FilledButton(
+            onPressed: () {
+              final capture = SurveyCapture.fromManual(_time.text);
+              if (capture == null) {
+                setState(() =>
+                    _error = 'Введите дату, время и смещение как в примере');
+              } else {
+                Navigator.pop(context, capture);
+              }
+            },
+            child: const Text('Применить'),
+          )
+        ],
+      );
 }
 
 class SurveyPointPicker extends StatefulWidget {

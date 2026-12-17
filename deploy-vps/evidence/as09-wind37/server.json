@@ -1,0 +1,29 @@
+{
+  "previous": {
+    "arborscan_science/section.py": "7d78397105c71946a9d03240b4c4619ed8e474338f8b6bad7003078ea908e29f",
+    "arborscan_v4/environment_api.py": "c57f5f05f04d2c4486687d930151e0551608551447adfcfc60740687cafb9961",
+    "arborscan_v4/environment_snapshot.py": "ec6e953ebcad5678a69bed7c9144bd627413455de13ce89b7fdf92b03641ade8",
+    "arborscan_v4/reference_geometry.py": "f5cde307c1f043704c118dde2340822fd82cd3599ec032c1a7279c1ef697c70c",
+    "arborscan_v4/science_api.py": "af1fc36a3de246f98b6af37f67a0ad3912c768a495a0894e70ad934daae3dea9",
+    "arborscan_v4/report_history.py": "b8ce60b03be9b8fcbde5b192cc17f4b0a4b878cd9f140ff9a7ffc29cd785c36c"
+  },
+  "image": "sha256:66bde6a3cbf80a3eebf7caa9135cd289430e5d1bd66d256eca2a0050cb1e76fe",
+  "base": "37b5be131820f65b2180cdbfc33be48bbf832a4d",
+  "files": {
+    "arborscan_science/section.py": "7942c9e61dc7ddc9e51b4e6d353d10a2c42f9fc55db27134f316ac06442008ba",
+    "arborscan_v4/environment_api.py": "a1f6f84461d5f8b0ecd8f11544daeb4560102975be7b67aa97f98ef1b3f18b7a",
+    "arborscan_v4/environment_snapshot.py": "489f931893dfee4a3242f2ca867b8a33f73839eb980dd417df7b8602d8bb2ac2",
+    "arborscan_v4/reference_geometry.py": "9f5f1270003901587fa41fd3cd5a3e17ef68190e289797236ca5da9a84b7c785",
+    "arborscan_v4/science_api.py": "80414a75895da30a4a0f8e736057df776dae3c541f2546401a8fa9086e70c2e1",
+    "arborscan_v4/report_history.py": "8f5c76ce9e989a34006f7258f772e442ad504e74c6f6cf6532456d8ac78616d2"
+  },
+  "source_hash_kind": "SHA256 of canonical LF source files. Base revision kept, release identified by overlay digest and immutable image.",
+  "wind_overlay": {
+    "deployed_image": "sha256:1ba788cb1f0080f9e6b8c03885c99b37dedc9b980e998c7089a1fc7d9542c590",
+    "runtime_index_sha256": "9e870df74317fc0f1b2161825a1bacfd929844803ca9c8332ce5590a2f9bf0ba",
+    "version": "97e910c634f1d7351b2b65331487907d9b8a76a285cbfcbca6d20b0f16691441"
+  },
+  "deployed_image": "sha256:cfc1c3e76b327e062e98e998c91c444a9c3bbd03ad9157948480fd028aa3ae80",
+  "runtime_index_sha256": "6c560e51ca061662f824e632bab24bb35bcda2f0d284bc3cfa08e4dce501ef7e",
+  "history_overlay_sha256": "8f5c76ce9e989a34006f7258f772e442ad504e74c6f6cf6532456d8ac78616d2"
+}

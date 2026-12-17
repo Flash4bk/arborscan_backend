@@ -1,0 +1,18 @@
+{
+  "model": "SM-S928B",
+  "android_api": 37,
+  "page_size": 4096,
+  "version_code": 37,
+  "installed_base_apk_sha256": "370e5328ab5b8971e2fe3f406f858219c9986094a3683bee85b3c41bf29ee25f",
+  "device_installation_verified": true,
+  "photo_location_opt_in": true,
+  "exif_gps": true,
+  "exif_time": true,
+  "archive_hour_utc_matches": true,
+  "soil_layers": 4,
+  "soilgrids": "no_coverage",
+  "test_reference_m": 2,
+  "cold_start_reopened_versions": 2,
+  "pdf_pages": 7,
+  "pdf_opened_from_downloads": true
+}

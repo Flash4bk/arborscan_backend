@@ -23,17 +23,20 @@ import 'measurement_results_summary.dart';
 import 'science_section_page.dart';
 import 'science_section_service.dart';
 import 'science_result_card.dart';
+import 'calculation_guide.dart';
 
 class ServerReportPage extends StatefulWidget {
   final String? versionId, localId;
   final String? expectedLocalVersionId;
   final ReportHistoryService? service;
+  final bool calculationsOnly;
   const ServerReportPage(
       {super.key,
       this.versionId,
       this.localId,
       this.expectedLocalVersionId,
-      this.service});
+      this.service,
+      this.calculationsOnly = false});
   @override
   State<ServerReportPage> createState() => _ServerReportPageState();
 }
@@ -150,10 +153,95 @@ class _ServerReportPageState extends State<ServerReportPage> {
                 ServerReportPage(localId: localId, service: _service)));
   }
 
+  Future<void> _openSection(Map snapshot, Map row) async {
+    final version = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ScienceSectionPage(
+          sourceVersionId: row['version_id'],
+          sourceSnapshot: Map<String, dynamic>.from(snapshot),
+          service: ScienceSectionService(history: _service),
+        ),
+      ),
+    );
+    if (version == null || !mounted || _invalid) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ServerReportPage(
+          versionId: version,
+          service: _service,
+          calculationsOnly: widget.calculationsOnly,
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionAction(Map snapshot, Map row) {
+    if (widget.versionId == null && row['saved'] != true) {
+      return const Text(
+        'Для серверного сценария сечения сначала сохраните отчёт в аккаунте.',
+      );
+    }
+    return OutlinedButton.icon(
+      icon: const Icon(Icons.calculate_outlined),
+      label: const Text('Расчёты: сценарий сечения'),
+      onPressed: _busy ? null : () => _openSection(snapshot, row),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _data?['snapshot'] as Map?;
     final row = _data?['record'] as Map?;
+    if (widget.calculationsOnly) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Расчёты по отчёту')),
+        body: AppContentList(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (_busy) const LinearProgressIndicator(),
+            if (_error != null) Text(_error!),
+            if (s != null && row != null && !_invalid) ...[
+              Text(
+                speciesDisplayName(s['report'] as Map?),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text('${row['created_at'] ?? s['captured_at'] ?? 'Дата не указана'}'),
+              _sectionAction(s, row),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.description_outlined),
+                label: const Text('Открыть полный отчёт'),
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ServerReportPage(
+                              versionId: widget.versionId,
+                              localId: widget.localId,
+                              expectedLocalVersionId: row['version_id'],
+                              service: _service,
+                            ),
+                          ),
+                        ),
+              ),
+              MeasurementResultsSummary(snapshot: Map<String, dynamic>.from(s)),
+              if (s.containsKey('science_result'))
+                ScienceResultCard(result: s['science_result']),
+              ExpansionTile(
+                title: const Text('Место и условия'),
+                childrenPadding: const EdgeInsets.all(16),
+                children: [
+                  EnvironmentSummary(snapshot: surveyMap(s['environment'])),
+                ],
+              ),
+            ],
+            const CalculationGuideLink(),
+          ],
+        ),
+      );
+    }
     final ref = s?['reference'];
     final photo =
         s == null ? null : base64Decode(s['image']['original_base64']);
@@ -203,32 +291,7 @@ class _ServerReportPageState extends State<ServerReportPage> {
             MeasurementResultsSummary(snapshot: Map<String, dynamic>.from(s)),
             if (s.containsKey('science_result'))
               ScienceResultCard(result: s['science_result']),
-            if (widget.versionId != null || row?['saved'] == true)
-              OutlinedButton.icon(
-                  icon: const Icon(Icons.calculate_outlined),
-                  label: const Text('Расчёты: сценарий сечения'),
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          final version = await Navigator.push<String>(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => ScienceSectionPage(
-                                      sourceVersionId: row!['version_id'],
-                                      service: ScienceSectionService(
-                                          history: _service))));
-                          if (version != null && context.mounted && !_invalid) {
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => ServerReportPage(
-                                        versionId: version,
-                                        service: _service)));
-                          }
-                        })
-            else
-              const Text(
-                  'Для серверного сценария сечения сначала сохраните отчёт в аккаунте.'),
+            if (row != null) _sectionAction(s, row),
             if (ref != null) ...[
               ExpansionTile(
                   title: const Text('Расширенный анализ'),
@@ -578,7 +641,13 @@ class _ServerReportPageState extends State<ServerReportPage> {
 class ServerHistoryPanel extends StatefulWidget {
   final String? analysisId;
   final ReportHistoryService? service;
-  const ServerHistoryPanel({super.key, this.analysisId, this.service});
+  final bool openCalculations;
+  const ServerHistoryPanel({
+    super.key,
+    this.analysisId,
+    this.service,
+    this.openCalculations = false,
+  });
   @override
   State<ServerHistoryPanel> createState() => _ServerHistoryPanelState();
 }
@@ -682,7 +751,14 @@ class _ServerHistoryPanelState extends State<ServerHistoryPanel> {
                     context,
                     MaterialPageRoute(
                         builder: (_) =>
-                            ServerReportPage(localId: r['draft_id'])))),
+                            ServerReportPage(
+                              localId: r['draft_id'],
+                              expectedLocalVersionId: widget.openCalculations
+                                  ? r['version_id']
+                                  : null,
+                              service: _service,
+                              calculationsOnly: widget.openCalculations,
+                            )))),
         for (final r in _rows)
           ListTile(
               leading: const Icon(Icons.cloud_done),
@@ -693,7 +769,11 @@ class _ServerHistoryPanelState extends State<ServerHistoryPanel> {
                   context,
                   MaterialPageRoute(
                       builder: (_) =>
-                          ServerReportPage(versionId: r['version_id'])))),
+                          ServerReportPage(
+                            versionId: r['version_id'],
+                            service: _service,
+                            calculationsOnly: widget.openCalculations,
+                          )))),
         if (!_busy && (_next != null || _error != null))
           TextButton(
               onPressed: () => _load(false),

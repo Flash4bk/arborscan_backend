@@ -84,12 +84,64 @@ class SurveyPoint {
   String get identity => '$lat,$lon';
 }
 
-/// Reads JPEG metadata without decoding/resizing/orienting pixels.
-/// No EXIF accuracy is invented, and an unknown timezone stays unknown.
-SurveyPoint? surveyPointFromExif(Uint8List bytes, {DateTime? retrievedAt}) {
+class SurveyCapture {
+  final DateTime? at;
+  final String? local;
+  final String source;
+  const SurveyCapture(this.at, this.local, this.source);
+  bool get isCamera => source == 'camera' || source == 'camera_return';
+
+  static SurveyCapture? fromJson(dynamic raw) {
+    final map = surveyMap(raw);
+    final source = map['source'];
+    if (source is! String) return null;
+    return SurveyCapture(DateTime.tryParse('${map['at']}')?.toUtc(),
+        map['local'] is String ? map['local'] as String : null, source);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'at': at?.toUtc().toIso8601String(),
+        'local': local,
+        'source': source,
+      };
+
+  static SurveyCapture? fromManual(String text) {
+    final match =
+        RegExp(r'^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(:\d\d)?(Z|[+-]\d\d:\d\d)$')
+            .firstMatch(text.trim());
+    if (match == null) return null;
+    final local = '${match[1]}T${match[2]}${match[3] ?? ':00'}';
+    final offset = match[4]!;
+    if (offset != 'Z') {
+      final hours = int.parse(offset.substring(1, 3));
+      final minutes = int.parse(offset.substring(4));
+      if (hours > 14 || minutes > 59 || (hours == 14 && minutes != 0)) {
+        return null;
+      }
+    }
+    final checked = DateTime.tryParse('${local}Z');
+    if (checked == null || !checked.toIso8601String().startsWith(local)) {
+      return null;
+    }
+    final at = DateTime.tryParse('$local$offset')?.toUtc();
+    if (at == null ||
+        at.year < 1979 ||
+        at.isAfter(DateTime.now().toUtc().add(const Duration(minutes: 5)))) {
+      return null;
+    }
+    return SurveyCapture(at, local, 'manual');
+  }
+}
+
+/// Preserves capture time when GPS is missing from the original JPEG.
+({SurveyPoint? point, SurveyCapture capture}) surveyPhotoFromExif(
+    Uint8List bytes,
+    {DateTime? retrievedAt}) {
   try {
     final exif = im.decodeJpgExif(bytes);
-    if (exif == null) return null;
+    if (exif == null) {
+      return (point: null, capture: const SurveyCapture(null, null, 'unknown'));
+    }
     final gps = exif.gpsIfd;
     double? angle(int tag, int refTag, String positive, String negative) {
       final value = gps[tag];
@@ -108,35 +160,40 @@ SurveyPoint? surveyPointFromExif(Uint8List bytes, {DateTime? retrievedAt}) {
     }
 
     final lat = angle(2, 1, 'N', 'S'), lon = angle(4, 3, 'E', 'W');
-    if (lat == null || lon == null || !SurveyPoint.valid(lat, lon)) return null;
     final local =
         exif.exifIfd[0x9003]?.toString().replaceAll('\u0000', '').trim();
     final offset =
         exif.exifIfd[0x9011]?.toString().replaceAll('\u0000', '').trim();
-    String? observed;
-    if (local != null &&
-        RegExp(r'^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$').hasMatch(local) &&
-        offset != null &&
-        RegExp(r'^[+-]\d{2}:\d{2}$').hasMatch(offset)) {
-      final date =
-          '${local.substring(0, 10).replaceAll(':', '-')}T${local.substring(11)}$offset';
-      observed = DateTime.tryParse(date)?.toUtc().toIso8601String();
-    }
     final localIso = local != null &&
             RegExp(r'^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$').hasMatch(local)
         ? '${local.substring(0, 10).replaceAll(':', '-')}T${local.substring(11)}'
         : null;
-    return SurveyPoint(
+    final at = localIso == null || offset == null
+        ? null
+        : SurveyCapture.fromManual('$localIso$offset')?.at;
+    final capture =
+        SurveyCapture(at, localIso, localIso == null ? 'unknown' : 'exif');
+    if (lat == null || lon == null || !SurveyPoint.valid(lat, lon)) {
+      return (point: null, capture: capture);
+    }
+    return (
+      point: SurveyPoint(
         lat: lat,
         lon: lon,
         source: 'exif',
         retrievedAt: (retrievedAt ?? DateTime.now()).toUtc().toIso8601String(),
-        observedAt: observed,
-        capturedLocal: observed == null ? localIso : null);
+        observedAt: at?.toIso8601String(),
+        capturedLocal: at == null ? localIso : null,
+      ),
+      capture: capture,
+    );
   } catch (_) {
-    return null;
+    return (point: null, capture: const SurveyCapture(null, null, 'unknown'));
   }
 }
+
+SurveyPoint? surveyPointFromExif(Uint8List bytes, {DateTime? retrievedAt}) =>
+    surveyPhotoFromExif(bytes, retrievedAt: retrievedAt).point;
 
 String environmentReason(dynamic code) => switch (code) {
       'provider_not_configured' => 'Источник пока не настроен на сервере',
@@ -147,6 +204,8 @@ String environmentReason(dynamic code) => switch (code) {
       'no_coverage' => 'Для этой точки данных нет',
       'partial_data' => 'Получена только часть параметров',
       'provider_invalid_response' => 'Источник вернул неподдерживаемые данные',
+      'weather_time_mismatch' =>
+        'Нет погодных данных достаточно близко ко времени съёмки',
       _ => 'Источник временно недоступен',
     };
 
@@ -158,7 +217,8 @@ class EnvironmentService {
       Future<void> Function(String)? checkSession})
       : clientFactory = clientFactory ?? http.Client.new,
         checkSession = checkSession ?? CorrectionsService().checkSession;
-  Future<Map<String, dynamic>> current(String token, SurveyPoint point) async {
+  Future<Map<String, dynamic>> current(String token, SurveyPoint point,
+      {SurveyCapture? capture}) async {
     if (!SurveyPoint.valid(point.lat, point.lon)) {
       throw const FormatException('Некорректные координаты.');
     }
@@ -167,8 +227,14 @@ class EnvironmentService {
     final client = clientFactory();
     try {
       final response = await client.get(
-          ApiConfig.v4('/v4/environment').replace(
-              queryParameters: {'lat': '${point.lat}', 'lon': '${point.lon}'}),
+          ApiConfig.v4('/v4/environment').replace(queryParameters: {
+            'lat': '${point.lat}',
+            'lon': '${point.lon}',
+            if (capture?.at != null) 'at': capture!.at!.toIso8601String(),
+            if (capture?.at != null && capture!.isCamera)
+              'near_capture': 'true',
+            if (capture != null && capture.at == null) 'soil_only': 'true',
+          }),
           headers: {
             'Authorization': 'Bearer $token'
           }).timeout(const Duration(seconds: 18));
@@ -204,10 +270,29 @@ class EnvironmentService {
           throw const FormatException('Условия относятся к другой точке.');
         }
       }
+      final weather = surveyMap(value['weather']);
+      if (weather['source'] == 'Open-Meteo' && capture?.at != null) {
+        final utc = capture!.at!.toUtc();
+        final hour = DateTime.utc(utc.year, utc.month, utc.day, utc.hour);
+        if (weather['kind'] != 'historical' ||
+            (weather['status'] != 'unavailable' &&
+                DateTime.tryParse('${weather['data_at']}') != hour)) {
+          throw const FormatException('Архив не совпадает с часом съёмки.');
+        }
+      }
+      if (capture?.at != null &&
+          (DateTime.tryParse('${weather['request_at']}') != capture!.at ||
+              (!capture.isCamera && weather['kind'] != 'historical') ||
+              (weather['kind'] != 'historical' &&
+                  weather['kind'] != 'current'))) {
+        throw const FormatException(
+            'Сервер пока не вернул погоду на время съёмки.');
+      }
       return {
         'version': 1,
         'gps': point.toJson(),
-        'weather': value['weather'],
+        if (capture != null) 'capture': capture.toJson(),
+        if (capture == null || capture.at != null) 'weather': value['weather'],
         'soil': value['soil']
       };
     } on CorrectionException {
@@ -236,6 +321,28 @@ class SurveyEnvironmentController extends ChangeNotifier {
   }
   Map<String, dynamic> get snapshot => copySurveyMap(_value);
   SurveyPoint? get point => SurveyPoint.fromJson(_value['gps']);
+  SurveyCapture? get capture {
+    final saved = SurveyCapture.fromJson(_value['capture']);
+    if (saved != null) return saved;
+    final selected = point;
+    if (selected?.source != 'exif') return null;
+    return SurveyCapture(DateTime.tryParse(selected!.observedAt ?? '')?.toUtc(),
+        selected.capturedLocal, 'exif');
+  }
+
+  void setCapture(SurveyCapture value) {
+    replace({..._value, 'version': 1, 'capture': value.toJson()}
+      ..remove('weather'));
+  }
+
+  void setPhoto(SurveyPoint? selected, SurveyCapture time) {
+    replace({
+      'version': 1,
+      'capture': time.toJson(),
+      if (selected != null) 'gps': selected.toJson()
+    });
+  }
+
   void _accountChanged() {
     _generation++;
     _value = {};
@@ -254,7 +361,12 @@ class SurveyEnvironmentController extends ChangeNotifier {
 
   void setPoint(SurveyPoint? point) {
     _generation++;
-    _value = point == null ? {} : {'version': 1, 'gps': point.toJson()};
+    final previousCapture = capture;
+    _value = {
+      if (point != null || previousCapture != null) 'version': 1,
+      if (point != null) 'gps': point.toJson(),
+      if (previousCapture != null) 'capture': previousCapture.toJson(),
+    };
     busy = false;
     error = null;
     notifyListeners();
@@ -268,8 +380,8 @@ class SurveyEnvironmentController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final response =
-          await (service ?? EnvironmentService()).current(token, selected);
+      final response = await (service ?? EnvironmentService())
+          .current(token, selected, capture: capture);
       if (!_disposed && operation == _generation) {
         _value = copySurveyMap(response);
       }

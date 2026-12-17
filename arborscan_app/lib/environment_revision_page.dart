@@ -91,6 +91,8 @@ class _EnvironmentRevisionPageState extends State<EnvironmentRevisionPage> {
           'correction_id'
         ])
           if (widget.snapshot.containsKey(key)) key: widget.snapshot[key],
+        if (SurveyCapture.fromJson(environment['capture'])?.at case final time?)
+          'captured_at': time.toIso8601String(),
         'environment': environment.isEmpty ? null : environment,
         'change_source': 'environment_edit',
       };

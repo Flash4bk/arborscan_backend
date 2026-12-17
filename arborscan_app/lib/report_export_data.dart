@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'archive_soil.dart';
 import 'geometry_report.dart';
 import 'species_annotation.dart';
 
@@ -450,6 +451,12 @@ class ReportExportData {
       if (exportMap(env['weather'] ?? report['weather'])['source'] ==
           'OpenWeather')
         'OpenWeather': 'https://openweathermap.org/',
+      if (exportMap(env['weather'] ?? report['weather'])['source'] ==
+          'Open-Meteo') ...{
+        'Open-Meteo': 'https://open-meteo.com/',
+        'Лицензия Open-Meteo CC BY 4.0':
+            'https://creativecommons.org/licenses/by/4.0/',
+      },
       if (exportMap(env['soil'] ?? report['soil'])['source'] ==
           'SoilGrids') ...{
         'ISRIC SoilGrids': 'https://soilgrids.org/',
@@ -522,7 +529,7 @@ class ReportExportData {
       if (gps['observed_at'] != null) {
         rows.add('Время положения: ${exportText(gps['observed_at'])}');
       }
-      if (gps['captured_local'] != null) {
+      if (gps['captured_local'] != null && env['capture'] == null) {
         rows.add(
             'Время EXIF: ${exportText(gps['captured_local'])}; часовой пояс неизвестен.');
       }
@@ -537,6 +544,14 @@ class ReportExportData {
     if (report['address'] is String &&
         (report['address'] as String).isNotEmpty) {
       rows.add('Сохранённый адрес: ${exportText(report['address'])}');
+    }
+    final capture = exportMap(env['capture']);
+    if (capture['at'] != null) {
+      rows.add('Время съёмки (UTC): ${exportText(capture['at'])}'
+          '${capture['source'] == 'camera_return' ? ' · приблизительно, по возврату из камеры' : ''}');
+    } else if (capture['local'] != null) {
+      rows.add(
+          'Время EXIF: ${exportText(capture['local'])}; часовой пояс неизвестен.');
     }
     for (final key in ['weather', 'soil']) {
       final item = exportMap(env[key] ?? report[key]);
@@ -556,13 +571,26 @@ class ReportExportData {
         rows.add(
             '$name / точка запроса: ${exportText(requested['lat'])}, ${exportText(requested['lon'])}');
       }
+      if (key == 'weather' && item['request_at'] != null) {
+        rows.add(
+            'Погода / запрошено на (UTC): ${exportText(item['request_at'])}');
+      }
       if (item['status'] == 'unavailable') {
         rows.add(
             '$name: ${_environmentReason(item['reason'])} (код: ${exportText(item['reason'])}).');
       } else if (key == 'weather') {
-        rows.add(item['kind'] == 'current'
-            ? 'Текущие условия на момент запроса; не погода на дату старого снимка.'
-            : 'Тип погоды (наблюдение, прогноз или архив) в прежнем формате не сохранён.');
+        rows.add(switch (item['kind']) {
+          'historical' when item['source'] == 'Open-Meteo' =>
+            'Почасовой архив Open-Meteo на время съёмки.',
+          'historical' => 'Архив OpenWeather на время съёмки.',
+          'current' when item['request_at'] != null =>
+            'Текущая погода, близкая ко времени съёмки.',
+          'current' =>
+            'Текущие условия на момент запроса; не погода на дату старого снимка.',
+          _ =>
+            'Тип погоды (наблюдение, прогноз или архив) в прежнем формате не сохранён.',
+        });
+        rows.addAll(archiveSoilRows(item));
         const fields = {
           'temperature_c': ['Температура', '°C'],
           'wind_speed_m_s': ['Ветер', 'м/с'],
@@ -655,6 +683,7 @@ String _environmentReason(dynamic reason) =>
       'provider_authentication': 'источник не предоставил доступ',
       'no_coverage': 'для точки нет данных',
       'provider_invalid_response': 'неподдерживаемый ответ источника',
+      'weather_time_mismatch': 'нет данных достаточно близко ко времени съёмки',
     }[reason] ??
     'источник недоступен';
 

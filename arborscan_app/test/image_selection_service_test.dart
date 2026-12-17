@@ -60,6 +60,18 @@ void main() {
     });
   }
 
+  test('cancelling Android location choice does not start the file picker',
+      () async {
+    final picker = _Picker();
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      throw PlatformException(code: 'selection_cancelled');
+    });
+    final result =
+        await ImageSelectionService(picker: picker).pick(ImageSource.gallery);
+    expect(result, isNull);
+    expect(picker.calls, isEmpty);
+  });
+
   test('available Android gallery returns original plugin file unchanged',
       () async {
     final original = XFile('synthetic-original-exif.jpg');

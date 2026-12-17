@@ -19,6 +19,7 @@ import 'survey_environment.dart';
 import 'survey_environment_ui.dart';
 import 'corrections_service.dart';
 import 'image_selection_service.dart';
+import 'location_service.dart';
 import 'package:crypto/crypto.dart';
 
 class ArborScanPage extends StatefulWidget {
@@ -86,11 +87,44 @@ class _ArborScanPageState extends State<ArborScanPage> {
         return;
       }
 
+      final cameraReturnedAt = DateTime.now().toUtc();
       // The original file remains intact for EXIF and photo-hash provenance.
       final selectedImage = File(picked.path);
       final original = await selectedImage.readAsBytes();
       if (!mounted || authGeneration != CorrectionsService.authChanges.value) {
         return;
+      }
+      final metadata = surveyPhotoFromExif(original);
+      var point = metadata.point;
+      var capture = metadata.capture;
+      if (source == ImageSource.camera) {
+        capture = capture.at == null
+            ? SurveyCapture(cameraReturnedAt, null, 'camera_return')
+            : SurveyCapture(capture.at, capture.local, 'camera');
+        if (point == null) {
+          final location = await LocationService.getCurrentPositionDetailed();
+          if (!mounted ||
+              authGeneration != CorrectionsService.authChanges.value) {
+            return;
+          }
+          final fix = location.position;
+          if (location.status == 'current' &&
+              fix != null &&
+              fix.timestamp.difference(cameraReturnedAt).abs() <=
+                  const Duration(minutes: 1) &&
+              SurveyPoint.valid(fix.latitude, fix.longitude)) {
+            point = SurveyPoint(
+              lat: fix.latitude,
+              lon: fix.longitude,
+              source: 'device',
+              retrievedAt: DateTime.now().toUtc().toIso8601String(),
+              observedAt: fix.timestamp.toUtc().toIso8601String(),
+              accuracyM: fix.accuracy.isFinite && fix.accuracy >= 0
+                  ? fix.accuracy
+                  : null,
+            );
+          }
+        }
       }
       String? boundHash;
       var retainAr = false;
@@ -118,7 +152,7 @@ class _ArborScanPageState extends State<ArborScanPage> {
         _lastResult = null;
         _error = null;
       });
-      _environment.setPoint(surveyPointFromExif(original));
+      _environment.setPhoto(point, capture);
     } catch (e) {
       if (!mounted || authGeneration != CorrectionsService.authChanges.value) {
         return;
@@ -269,7 +303,12 @@ class _ArborScanPageState extends State<ArborScanPage> {
         }
       }
 
-      decoded['captured_at'] ??= DateTime.now().toUtc().toIso8601String();
+      final photoTime = SurveyCapture.fromJson(environment['capture'])?.at;
+      if (photoTime != null) {
+        decoded['captured_at'] = photoTime.toIso8601String();
+      } else {
+        decoded['captured_at'] ??= DateTime.now().toUtc().toIso8601String();
+      }
       decoded['environment_snapshot'] =
           environment.isEmpty ? null : environment;
       decoded['ar_provenance'] = ar == null

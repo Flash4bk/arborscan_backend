@@ -14,11 +14,50 @@ from fastapi.concurrency import run_in_threadpool
 from arborscan_science import section
 from arborscan_science.section import ScienceInputError, section_capacity
 from .corrections_api import current_user, _uuid
+from .environment_snapshot import validate_environment
+from . import reference_geometry
 from .report_history import ReportStore, canonical
 
 
 router = APIRouter(prefix='/v4/science', tags=['private scientific scenarios'])
 MAX_INPUT_BYTES = 12_000
+
+
+def _wind_source(snapshot):
+    ref = snapshot.get('reference')
+    try:
+        if (not isinstance(ref, dict) or ref.get('version') != 2 or
+                ref.get('scale_origin') != 'vertical_reference_same_depth_user_confirmed' or
+                ref.get('same_plane') is not True):
+            raise ValueError()
+        geometry = reference_geometry.reference_geometry(ref, include_crown_base=True)
+        width, height, base = (geometry[key]['value'] for key in
+                               ('crown_width', 'crown_height', 'crown_base_height'))
+        if width is None or height is None or base is None or width <= 0 or height <= 0:
+            raise ValueError()
+    except (ValueError, KeyError, TypeError, ArithmeticError):
+        raise ScienceInputError('missing_crown_projection', 'reference',
+                                'В эталоне нужны ширина, низ и верх живой кроны.') from None
+
+    env = snapshot.get('environment')
+    try:
+        validate_environment(env)
+        if not isinstance(env, dict) or env.get('version') != 1:
+            raise ValueError()
+        weather = env['weather']
+        if weather['status'] not in ('ok', 'partial'):
+            raise ValueError()
+        values = weather['value']
+        speeds = {'ordinary': values.get('wind_speed_m_s'), 'gust': values.get('wind_gust_m_s')}
+        if all(value is None for value in speeds.values()):
+            raise ValueError()
+    except (ValueError, KeyError, TypeError, ArithmeticError):
+        raise ScienceInputError('missing_report_wind', 'weather',
+                                'В исходной версии отчёта нужен сохранённый ветер или порыв.') from None
+    return {'crown_width_m': width, 'crown_height_m': height, 'crown_base_height_m': base,
+            'speeds_m_s': speeds,
+            'weather': {**{key: weather.get(key) for key in ('source', 'kind', 'data_at', 'request_at')},
+                        'wind_direction_deg': values.get('wind_direction_deg')}}
 
 
 def save_section_result(owner, source_version, result_version, inputs, store=None):
@@ -63,20 +102,27 @@ def save_section_result(owner, source_version, result_version, inputs, store=Non
             raise HTTPException(409, 'Calculation intent changed; retain the draft and reopen the latest version')
         return {'saved': True, 'persisted': True, 'record': saved_row,
                 'science_version': 1, 'science_result': saved_result}
+    snapshot = original['snapshot']
+    if snapshot.get('image', {}).get('sha256') != row['image_sha256']:
+        raise HTTPException(503, 'Original photo binding is unavailable')
     try:
-        result = section_capacity(inputs)
+        if isinstance(inputs, dict) and 'wind_drag_coefficient' in inputs:
+            result = section_capacity(inputs, wind_source=_wind_source(snapshot))
+        else:
+            result = section_capacity(inputs)
     except ScienceInputError as error:
         raise HTTPException(422, error.detail()) from None
-    payload = copy.deepcopy(original['snapshot'])
-    if payload.get('image', {}).get('sha256') != row['image_sha256']:
-        raise HTTPException(503, 'Original photo binding is unavailable')
+    payload = copy.deepcopy(snapshot)
+    implementation = Path(section.__file__).read_bytes()
+    if 'wind_load' in result:
+        implementation += Path(reference_geometry.__file__).read_bytes() + Path(__file__).read_bytes()
     result.update(
         result_id=result_version,
         source_version_id=source_version,
         source_payload_sha256=row['payload_sha256'],
         image_sha256=row['image_sha256'],
         correction_id=payload.get('correction_id'),
-        implementation_sha256=hashlib.sha256(Path(section.__file__).read_bytes()).hexdigest(),
+        implementation_sha256=hashlib.sha256(implementation).hexdigest(),
         input_verification='user_supplied_not_field_verified',
     )
     result['result_sha256'] = hashlib.sha256(canonical(result)).hexdigest()
@@ -94,7 +140,8 @@ def save_section_result(owner, source_version, result_version, inputs, store=Non
 @router.get('/capabilities')
 def capabilities(owner=Depends(current_user)):
     ReportStore().ready()
-    return {'science_version': 1, 'methods': [section.METHOD_ID],
+    return {'science_version': 1, 'methods': [section.METHOD_ID], 'section_load_comparison': True,
+            'section_wind_load': True,
             'validation_status': 'scenario_software_only',
             'photo_beta_available': False, 'field_validated': False}
 

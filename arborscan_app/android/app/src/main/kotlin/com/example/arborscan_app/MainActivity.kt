@@ -1,6 +1,9 @@
 package com.example.arborscan_app
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.os.Build
+import android.provider.MediaStore
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -13,6 +16,53 @@ class MainActivity : FlutterActivity() {
     private val requestCodeAr = 1001
     private val reportExport by lazy { ReportExport(this) }
 
+    private var requestPhotoLocation = false
+
+    private fun chooseGallery(result: MethodChannel.Result) {
+        requestPhotoLocation = false
+        val files = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+        val hasFiles = files.resolveActivity(packageManager) != null
+        if (Build.VERSION.SDK_INT < 37 ||
+            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").resolveActivity(packageManager) == null
+        ) {
+            result.success(hasFiles)
+            return
+        }
+        val choices = mutableListOf("Фото с запросом GPS")
+        if (hasFiles) choices.add("Обычный выбор из файлов")
+        AlertDialog.Builder(this)
+            .setTitle("Место съёмки из EXIF")
+            .setItems(choices.toTypedArray()) { _, index ->
+                requestPhotoLocation = index == 0
+                result.success(true)
+            }
+            .setOnCancelListener { result.error("selection_cancelled", null, null) }
+            .show()
+    }
+
+    // Keep image_picker responsible for the original bytes, cancellation and
+    // activity result. Only change its single-image intent after explicit opt-in.
+    @Deprecated("Compatibility with the pinned image_picker Android plugin")
+    override fun startActivityForResult(intent: Intent, requestCode: Int) {
+        if (requestPhotoLocation && Build.VERSION.SDK_INT >= 37 &&
+            intent.action == Intent.ACTION_GET_CONTENT && intent.type == "image/*" &&
+            !intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+        ) {
+            requestPhotoLocation = false
+            val picker = Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply {
+                // EXTRA_REQUEST_LOCATION_METADATA_ACCESS is newer than compileSdk 36.
+                putExtra("android.provider.extra.REQUEST_LOCATION_METADATA_ACCESS", true)
+            }
+            try {
+                super.startActivityForResult(picker, requestCode)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                // Picker disappeared between availability check and launch.
+            }
+        }
+        super.startActivityForResult(intent, requestCode)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "arborscan/report_export")
@@ -21,14 +71,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "arborscan/image_selection")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "canPickGalleryImage" -> {
-                        // Matches locked image_picker_android's default gallery
-                        // intent. No SDK-version proxy for PhotoPicker support.
-                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                            type = "image/*"
-                        }
-                        result.success(intent.resolveActivity(packageManager) != null)
-                    }
+                    "canPickGalleryImage" -> chooseGallery(result)
                     else -> result.notImplemented()
                 }
             }

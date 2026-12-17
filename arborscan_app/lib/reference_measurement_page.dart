@@ -258,7 +258,8 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
             _trunkAxis = measurement.trunkAxis;
           }
         } else {
-          _environment.setPoint(surveyPointFromExif(original));
+          final metadata = surveyPhotoFromExif(original);
+          _environment.setPhoto(metadata.point, metadata.capture);
         }
         await _save();
       }
@@ -357,7 +358,8 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
     _serverMessage = null;
     _treeTap = null;
     _hiddenPhotoLayers = {};
-    _environment.setPoint(surveyPointFromExif(bytes));
+    final metadata = surveyPhotoFromExif(bytes);
+    _environment.setPhoto(metadata.point, metadata.capture);
   }
 
   Future<void> _uploadReport() async {

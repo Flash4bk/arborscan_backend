@@ -1,4 +1,4 @@
-"""Explicit current conditions lookup; independent of analysis and report reads.
+"""Explicit conditions lookup by position and optional capture time; independent of analysis and report reads.
 
 Only fixed provider URLs, no secret in a response or an exception. SoilGrids
 REST is paused: use the same provider's documented WCS nearest-cell service.
@@ -7,7 +7,7 @@ Caches are bounded, process-local and account-scoped; no report is mutated.
 from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 import json
 from threading import Lock
@@ -18,10 +18,12 @@ from PIL import Image, UnidentifiedImageError
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from .corrections_api import current_user
-from .environment_snapshot import finite, point, WEATHER_FIELDS, SOIL_FIELDS
+from .environment_snapshot import finite, point, WEATHER_FIELDS, SOIL_FIELDS, SOIL_DEPTHS
 
 router = APIRouter(prefix='/v4/environment', tags=['survey environment'])
 WEATHER_URL = 'https://api.openweathermap.org/data/2.5/weather'
+WEATHER_HISTORY_URL = 'https://archive-api.open-meteo.com/v1/archive'
+WEATHER_CAPTURE_WINDOW = timedelta(hours=1)
 SOIL_URL = 'https://maps.isric.org/mapserv'
 POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix='environment-provider')
 
@@ -65,11 +67,11 @@ def provider_bytes(url, params, get=requests.get):
 def weather_values(raw):
     try:
         data = json.loads(raw)
-        measured_at = finite(data['dt'], 0)
-        at = datetime.fromtimestamp(measured_at, timezone.utc).isoformat()
         main, wind = data.get('main', {}), data.get('wind', {})
         values = dict(zip(WEATHER_FIELDS, [main.get('temp'), wind.get('speed'),
             wind.get('gust'), wind.get('deg'), main.get('pressure'), main.get('humidity')]))
+        measured_at = finite(data['dt'], 0)
+        at = datetime.fromtimestamp(measured_at, timezone.utc).isoformat()
         for key, value in values.items():
             if value is not None:
                 finite(value, *WEATHER_FIELDS[key])
@@ -106,6 +108,69 @@ def fetch_weather(lat, lon, key, get=requests.get):
     return weather_values(raw)
 
 
+ARCHIVE_FIELDS = {
+    'temperature_c': ('temperature_2m', '°C'),
+    'wind_speed_m_s': ('wind_speed_10m', 'm/s'),
+    'wind_gust_m_s': ('wind_gusts_10m', 'm/s'),
+    'wind_direction_deg': ('wind_direction_10m', '°'),
+    'pressure_hpa': ('pressure_msl', 'hPa'),
+    'relative_humidity_pct': ('relative_humidity_2m', '%'),
+}
+
+
+def fetch_historical_weather(lat, lon, at, get=requests.get):
+    """Use one UTC hourly record for air and soil, without sending any account key."""
+    hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    day = hour.date().isoformat()
+    names = [name for name, _ in ARCHIVE_FIELDS.values()]
+    for lo, hi in SOIL_DEPTHS:
+        names.extend([f'soil_moisture_{lo}_to_{hi}cm', f'soil_temperature_{lo}_to_{hi}cm'])
+    raw = provider_bytes(WEATHER_HISTORY_URL, {
+        'latitude': lat, 'longitude': lon, 'start_date': day, 'end_date': day,
+        'timezone': 'UTC', 'wind_speed_unit': 'ms', 'hourly': ','.join(names),
+    }, get)
+    try:
+        data = json.loads(raw)
+        grid = point({'lat': data['latitude'], 'lon': data['longitude']})
+        hourly, units = data['hourly'], data['hourly_units']
+        times = hourly['time']
+        if data['utc_offset_seconds'] != 0 or units['time'] != 'iso8601' or not isinstance(times, list):
+            raise ValueError()
+        stamp = hour.strftime('%Y-%m-%dT%H:00')
+        if stamp not in times:
+            raise ProviderFailure('no_coverage')
+        if times.count(stamp) != 1:
+            raise ValueError()
+        index = times.index(stamp)
+
+        def sample(name, unit, bounds):
+            if name not in hourly:
+                return None
+            series = hourly[name]
+            if units[name] != unit or not isinstance(series, list) or len(series) != len(times):
+                raise ValueError()
+            value = series[index]
+            return None if value is None else finite(value, *bounds)
+
+        values = {key: sample(name, unit, WEATHER_FIELDS[key])
+                  for key, (name, unit) in ARCHIVE_FIELDS.items()}
+        layers = [
+            {'depth_cm': [lo, hi],
+             'moisture_m3_m3': sample(f'soil_moisture_{lo}_to_{hi}cm', 'm³/m³', (0, 1)),
+             'temperature_c': sample(f'soil_temperature_{lo}_to_{hi}cm', '°C', (-100, 100))}
+            for lo, hi in SOIL_DEPTHS
+        ]
+        readings = list(values.values()) + [
+            layer[k] for layer in layers for k in ('moisture_m3_m3', 'temperature_c')]
+        if all(v is None for v in readings):
+            raise ProviderFailure('no_coverage')
+        partial = None in readings
+        return dict(value=values, data_at=hour.isoformat(), grid_point=grid, soil_layers=layers,
+                    status='partial' if partial else 'ok', reason='partial_data' if partial else None)
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
+        raise ProviderFailure('provider_invalid_response') from None
+
+
 def fetch_soil(lat, lon, name, get=requests.get):
     # Three output pixels place the centre pixel at exactly the requested
     # position. Reprojection uses NEAREST; no neighbouring-cell imputation.
@@ -117,7 +182,7 @@ def fetch_soil(lat, lon, name, get=requests.get):
     return soil_value(provider_bytes(SOIL_URL, params, get), name)
 
 
-def envelope(kind, lat, lon):
+def envelope(kind, lat, lon, at=None, historical=False):
     weather = kind == 'weather'
     result = {'value': None, 'source': 'OpenWeather' if weather else 'SoilGrids',
         'retrieved_at': utc_now(), 'data_at': None,
@@ -135,6 +200,19 @@ def envelope(kind, lat, lon):
                 'Не определяет состояние корней, несущую способность или устойчивость дерева.'])}
     if weather:
         result['units'] = 'C_m/s_degrees_hPa_percent'
+        if at is not None:
+            result['request_at'] = at.isoformat()
+            result['limitations'] = [
+                'Значения OpenWeather для запрошенного места и времени.',
+                'Скорость и порывы относятся к данным источника, ветер у кроны не измерялся.',
+            ]
+        if historical:
+            result.update(kind='historical', source='Open-Meteo',
+                attribution='Open-Meteo https://open-meteo.com/ · CC BY 4.0 · почасовой архив',
+                limitations=[
+                    'Модельная оценка для ячейки на начало часа съёмки по UTC. Ветер на высоте 10 м.',
+                    'Влажность почвы — объёмная доля воды. Устойчивость дерева по ней не определяется.',
+                ])
     else:
         result.update(dataset_version='2.0', resolution_m=250, access_method='WCS_nearest_cell')
     return result
@@ -142,24 +220,25 @@ def envelope(kind, lat, lon):
 
 class EnvironmentService:
     def __init__(self, weather=fetch_weather, soil=fetch_soil, clock=time.monotonic,
-                 key=None, pool=POOL):
+                 key=None, pool=POOL, historical_weather=fetch_historical_weather):
         self.weather, self.soil, self.clock, self.key, self.pool = weather, soil, clock, key, pool
+        self.historical_weather = historical_weather
         self.lock = Lock()
         self.cache = OrderedDict()
         self.budgets = {}
 
-    def _allow(self, name, count, limit):
+    def _allow(self, name, count, limit, window=60):
         now = self.clock()
         with self.lock:
             queue = self.budgets.setdefault(name, deque())
-            while queue and queue[0] <= now - 60:
+            while queue and queue[0] <= now - window:
                 queue.popleft()
             if len(queue) + count > limit:
                 return False
             queue.extend([now] * count)
             # Bound idle account entries, never evict an active rate window.
             if len(self.budgets) > 1024:
-                self.budgets = {key: q for key, q in self.budgets.items() if q and q[-1] > now - 60}
+                self.budgets = {key: q for key, q in self.budgets.items() if q and (key == 'archive_day' or q[-1] > now - 60)}
             return True
 
     def _cached(self, key):
@@ -177,7 +256,10 @@ class EnvironmentService:
             return result
 
     def _store(self, key, value):
-        ttl = (600 if key[1] == 'weather' else 86400) if value['status'] == 'ok' else (300 if value['status'] == 'partial' else 30)
+        if value['status'] == 'ok':
+            ttl = 600 if value['kind'] == 'current' else 86400
+        else:
+            ttl = 300 if value['status'] == 'partial' else 30
         with self.lock:
             current = self.cache.get(key)
             if (current is not None and current[0] > self.clock()
@@ -190,19 +272,31 @@ class EnvironmentService:
             while len(self.cache) > 256:
                 self.cache.popitem(last=False)
 
-    def lookup(self, owner, lat, lon):
+    def lookup(self, owner, lat, lon, at=None, near_capture=False, soil_only=False):
         point({'lat': lat, 'lon': lon})
+        historical = at is not None and not (
+            near_capture and abs(datetime.now(timezone.utc) - at) <= WEATHER_CAPTURE_WINDOW
+        )
         if not self._allow(('owner', owner), 1, 10):
             raise HTTPException(429, 'Too many environment requests; retry in one minute', headers={'Retry-After': '60'})
-        result, jobs = {}, {}
-        for kind in ('weather', 'soil'):
+        result, jobs, cache_keys = {}, {}, {}
+        for kind in (('soil',) if soil_only else ('weather', 'soil')):
             cache_key = (owner, kind, lat, lon)
+            if kind == 'weather' and at is not None:
+                cache_key += (at, historical)
+            cache_keys[kind] = cache_key
             cached = self._cached(cache_key)
             if cached is not None:
                 result[kind] = cached
                 continue
-            item = result[kind] = envelope(kind, lat, lon)
-            if kind == 'weather':
+            item = result[kind] = envelope(kind, lat, lon, at, historical)
+            if kind == 'weather' and historical:
+                # A 14-variable query can count as more than one free call.
+                if not self._allow('archive', 1, 30) or not self._allow('archive_day', 1, 3000, 86400):
+                    item['reason'] = 'provider_rate_limited'
+                else:
+                    jobs[kind] = self.pool.submit(self.historical_weather, lat, lon, at)
+            elif kind == 'weather':
                 if self.key is None:
                     from config import settings
                     api_key = settings.weather_api_key
@@ -225,8 +319,14 @@ class EnvironmentService:
             item = result[kind]
             if kind == 'weather':
                 try:
-                    item['value'], item['data_at'] = future.result(timeout=max(0, deadline - time.monotonic()))
-                    item.update(status='ok', reason=None)
+                    payload = future.result(timeout=max(0, deadline - time.monotonic()))
+                    if historical:
+                        item.update(payload)
+                    else:
+                        values, data_at = payload
+                        if at is not None and abs(datetime.fromisoformat(data_at) - at) > WEATHER_CAPTURE_WINDOW:
+                            raise ProviderFailure('weather_time_mismatch')
+                        item.update(value=values, data_at=data_at, status='ok', reason=None)
                 except FutureTimeout:
                     future.cancel()
                     item['reason'] = 'provider_timeout'
@@ -252,7 +352,7 @@ class EnvironmentService:
             item['retrieved_at'] = utc_now()
         for kind, item in result.items():
             if not item['cached']:
-                self._store((owner, kind, lat, lon), item)
+                self._store(cache_keys[kind], item)
         return {'environment_version': 1, **result}
 
 
@@ -261,7 +361,9 @@ SERVICE = EnvironmentService()
 
 @router.get('')
 def current_environment(response: Response, lat: float = Query(..., ge=-90, le=90),
-                        lon: float = Query(..., ge=-180, le=180), owner=Depends(current_user)):
+                        lon: float = Query(..., ge=-180, le=180), owner=Depends(current_user),
+                        at: datetime | None = Query(None), near_capture: bool = False,
+                        soil_only: bool = False):
     # In-memory cache is owner scoped; proxies/browser caches must never reuse
     # an authenticated response across sessions.
     response.headers['Cache-Control'] = 'private, no-store'
@@ -270,4 +372,18 @@ def current_environment(response: Response, lat: float = Query(..., ge=-90, le=9
         point({'lat': lat, 'lon': lon})
     except ValueError:
         raise HTTPException(422, 'Invalid WGS84 coordinates') from None
-    return SERVICE.lookup(owner, lat, lon)
+    if (at is None and near_capture) or (at is not None and soil_only):
+        raise HTTPException(422, 'Invalid weather lookup mode')
+    if at is None and not soil_only:
+        return SERVICE.lookup(owner, lat, lon)
+    if at is not None:
+        if at.utcoffset() is None:
+            raise HTTPException(422, 'Capture time requires a timezone')
+        try:
+            at = at.astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            raise HTTPException(422, 'Invalid capture time') from None
+        now = datetime.now(timezone.utc)
+        if at.year < 1979 or at > now + timedelta(minutes=5):
+            raise HTTPException(422, 'Capture time is outside the weather archive')
+    return SERVICE.lookup(owner, lat, lon, at=at, near_capture=near_capture, soil_only=soil_only)

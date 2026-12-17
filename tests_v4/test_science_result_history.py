@@ -5,6 +5,7 @@ These do not claim a production database migration or field validation.
 import copy
 import hashlib
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,7 +56,8 @@ class DiskStore:
         key = owner + '/' + version
         digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         record = {'owner_id': owner, 'analysis_id': analysis, 'version_id': version,
-                  'parent_id': parent, 'payload_sha256': digest, 'image_sha256': IMAGE}
+                  'parent_id': parent, 'payload_sha256': digest,
+                  'image_sha256': payload['image']['sha256']}
         if key in rows:
             if rows[key]['record'] != record:
                 raise HTTPException(409, 'Idempotency conflict')
@@ -94,6 +96,113 @@ class ScienceHistoryTests(unittest.TestCase):
         self.assertIsNone(result['beta_kg_s'])
         self.assertEqual(self.store.get(OWNER, SOURCE), original)
         self.assertEqual(reopened['snapshot']['report'], original['snapshot']['report'])
+
+    def test_saved_load_comparison_reopens_with_explicit_inputs(self):
+        value = inputs()
+        value.update(
+            section_height={'value': 1.3, 'unit': 'm', 'origin': 'scenario_assumption',
+                            'source': 'Synthetic scenario'},
+            applied_moment={'value': 10_000, 'unit': 'N m', 'origin': 'scenario_assumption',
+                            'source': 'Synthetic loads'},
+        )
+        saved = self.call(values=value)
+        reopened = DiskStore(self.tmp.name).get(OWNER, RESULT)['snapshot']['science_result']
+        self.assertEqual(reopened, saved['science_result'])
+        self.assertEqual(reopened['input_snapshot'], value)
+        self.assertEqual(reopened['load_comparison']['section_height_m'], 1.3)
+        self.assertAlmostEqual(reopened['load_comparison']['capacity_to_load_ratio'],
+                               reopened['capacity_nm'] / 10_000)
+
+    def _wind_inputs(self, ordinary, gust, *, crown=True, environment=None):
+        from arborscan_v4.report_history import validate_snapshot
+        from tests_v4.test_environment import conditions
+        from tests_v4.test_reference_geometry import v2
+        from tests_v4.test_report_history import IMAGE as PHOTO
+
+        source = v2()
+        source['reference'].update(length_m=2, crown_height=[
+            {'x': .5, 'y': .5}, {'x': .5, 'y': .8},
+        ] if crown else [])
+        source['environment'] = environment or conditions()
+        if environment is None:
+            source['environment']['weather']['value'].update(
+                wind_speed_m_s=ordinary, wind_gust_m_s=gust, wind_direction_deg=270)
+        payload = validate_snapshot(json.dumps(source), PHOTO)
+        directory = Path(self.tmp.name) / 'wind'
+        directory.mkdir()
+        self.store = DiskStore(directory)
+        self.store.save(OWNER, ANALYSIS, SOURCE, None, payload)
+
+        values = inputs()
+        values.update(
+            section_height={'value': 1.3, 'unit': 'm', 'origin': 'scenario_assumption',
+                            'source': 'Section above the photo tree base'},
+            wind_drag_coefficient={'value': .4, 'unit': '1', 'origin': 'scenario_assumption',
+                                   'source': 'Synthetic drag example'},
+        )
+        return values
+
+    def test_report_wind_uses_photo_geometry_and_frozen_source_and_reopens(self):
+        values = self._wind_inputs(10, 15)
+        source = self.store.get(OWNER, SOURCE)
+        result = self.call(values=values)['science_result']
+        wind = result['wind_load']
+        self.assertAlmostEqual(wind['projected_crown_area_m2'], math.pi * 9 / 4)
+        self.assertAlmostEqual(wind['crown_base_height_m'], 4)
+        self.assertAlmostEqual(wind['crown_center_height_m'], 5.5)
+        self.assertAlmostEqual(wind['lever_arm_m'], 4.2)
+        force = .5 * 1.2 * .4 * (math.pi * 9 / 4) * 10**2
+        self.assertAlmostEqual(wind['ordinary']['force_n'], force)
+        self.assertAlmostEqual(wind['ordinary']['moment_nm'], force * 4.2)
+        self.assertAlmostEqual(wind['gust']['force_n'] / force, 2.25)
+        self.assertAlmostEqual(wind['gust']['moment_nm'], force * 4.2 * 2.25)
+        self.assertEqual(wind['weather']['wind_direction_deg'], 270)
+        self.assertNotIn('wind_speed_m_s', result['input_snapshot'])
+        self.assertEqual(self.store.get(OWNER, SOURCE), source)
+        reopened = DiskStore(self.store.path.parent).get(OWNER, RESULT)['snapshot']
+        self.assertEqual(reopened['science_result'], result)
+        self.assertEqual(self.call(values=values)['science_result'], result)
+
+    def test_open_meteo_wind_and_soil_survive_science_revision(self):
+        from tests_v4.test_environment import archive_environment
+        env = archive_environment()
+        values = self._wind_inputs(None, None, environment=env)
+        wind = self.call(values=values)['science_result']['wind_load']
+        self.assertEqual(wind['weather']['source'], 'Open-Meteo')
+        self.assertAlmostEqual(wind['gust']['force_n'] / wind['ordinary']['force_n'], (6.4 / 2.41)**2)
+        reopened = DiskStore(self.store.path.parent).get(OWNER, RESULT)['snapshot']
+        self.assertEqual(reopened['environment'], env)
+
+    def test_calm_wind_does_not_invent_ratio_or_missing_gust(self):
+        result = self.call(values=self._wind_inputs(0, None))['science_result']['wind_load']
+        self.assertEqual(result['ordinary'], {'speed_m_s': 0, 'force_n': 0, 'moment_nm': 0,
+                                               'capacity_to_load_ratio': None})
+        self.assertIsNone(result['gust'])
+
+    def test_gust_only_is_supported_and_section_in_crown_is_rejected(self):
+        values = self._wind_inputs(None, 15)
+        values['section_height']['value'] = 4.1
+        with self.assertRaises(HTTPException) as error:
+            self.call(values=values)
+        self.assertEqual(error.exception.detail['code'], 'unsupported_section_height')
+        self.assertEqual(len(self.store.rows()), 1)
+        values['section_height']['value'] = 4
+        wind = self.call(values=values)['science_result']['wind_load']
+        self.assertIsNone(wind['ordinary'])
+        self.assertAlmostEqual(wind['lever_arm_m'], 1.5)
+
+    def test_report_without_marked_live_crown_still_supports_capacity_only(self):
+        values = self._wind_inputs(10, 15, crown=False)
+        with self.assertRaises(HTTPException) as error:
+            self.call(values=values)
+        self.assertEqual(error.exception.detail['code'], 'missing_crown_projection')
+        self.assertNotIn('wind_load', self.call()['science_result'])
+
+    def test_saved_report_without_wind_cannot_invent_a_load(self):
+        with self.assertRaises(HTTPException) as error:
+            self.call(values=self._wind_inputs(None, None))
+        self.assertEqual(error.exception.detail['code'], 'missing_report_wind')
+        self.assertEqual(len(self.store.rows()), 1)
 
     def test_identical_retry_after_lost_response_is_idempotent(self):
         self.call()

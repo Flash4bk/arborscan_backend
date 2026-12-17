@@ -7,6 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arborscan_app/report_history_service.dart';
+import 'package:arborscan_app/api_config.dart';
+import 'package:arborscan_app/calculations_page.dart';
+import 'package:arborscan_app/contour_drafts.dart';
 import 'package:arborscan_app/report_export_data.dart';
 import 'package:arborscan_app/report_pdf.dart';
 import 'package:arborscan_app/science_section.dart';
@@ -23,6 +26,11 @@ import 'science_section_service_test.dart'
         scienceSource,
         scienceJson;
 import 'report_export_test.dart' show fixturePhoto;
+
+class _EmptyReportJournal extends ContourDrafts {
+  @override
+  Future<List<Map<String, dynamic>>> list(String owner) async => [];
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -234,6 +242,68 @@ void main() {
     await tester.scrollUntilVisible(find.text('Расчёты: сценарий сечения'), 250,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Расчёты: сценарий сечения'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+      'calculations opens the selected report version and offers the full guide',
+      (tester) async {
+    final result = scienceResult(
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      sectionInputs(scienceForm()),
+    );
+    final record = {
+      'version_id': scienceSource,
+      'analysis_id': scienceOwner,
+      'summary': {'species': 'Контрольная сосна', 'presentation_version': 1},
+    };
+    final requests = <String>[];
+    final history = ReportHistoryService(
+      journal: _EmptyReportJournal(),
+      clientFactory: () => MockClient((r) async {
+        requests.add(r.url.path);
+        if (r.url.path == ApiConfig.v4('/v4/reports').path) {
+          return scienceJson({
+            'items': [record],
+            'next_offset': null,
+          });
+        }
+        return scienceJson({
+          'record': record,
+          'snapshot': {
+            'version': 1,
+            'kind': 'legacy',
+            'report': {'species': 'Контрольная сосна'},
+            'science_result': result,
+          },
+        });
+      }),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: CalculationsPage(onStartAnalysis: () {}, reportHistory: history),
+    ));
+    await tester.tap(find.text('Инструкция по анализу'));
+    await tester.pumpAndSettle();
+    expect(find.text('Сделайте или выберите снимок'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Проверьте границы расчёта'),
+      200,
+    );
+    expect(find.textContaining('Для вывала нужны данные о'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Выбрать отчёт'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Контрольная сосна'));
+    await tester.pumpAndSettle();
+    expect(find.text('Расчёты по отчёту'), findsOneWidget);
+    expect(find.text('Расчёты: сценарий сечения'), findsOneWidget);
+    expect(find.text('Открыть полный отчёт'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byType(ScienceResultCard), 200);
+    expect(find.byType(ScienceResultCard), findsOneWidget);
+    expect(requests, [
+      ApiConfig.v4('/v4/reports').path,
+      ApiConfig.v4('/v4/reports/$scienceSource').path,
+    ]);
     expect(tester.takeException(), isNull);
   });
   testWidgets(

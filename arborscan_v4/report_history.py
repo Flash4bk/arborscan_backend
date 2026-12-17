@@ -13,7 +13,8 @@ from urllib.parse import quote
 
 import requests
 from PIL import Image, ImageOps, UnidentifiedImageError
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Query
+from fastapi import APIRouter, Depends, Request, HTTPException, Query
+from starlette.datastructures import UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from .corrections_api import current_user, _config, _uuid, MAX_IMAGE, MAX_PIXELS
@@ -81,8 +82,11 @@ def presentation_summary(payload):
     return result
 
 
+MAX_SNAPSHOT_BYTES = 20_000_000
+
+
 def validate_snapshot(raw, image):
-    if len(raw.encode()) > 20_000_000:
+    if len(raw.encode()) > MAX_SNAPSHOT_BYTES:
         raise HTTPException(413, 'Report too large')
     try:
         data = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
@@ -241,10 +245,31 @@ def capabilities(owner=Depends(current_user)):
     return {'history_version':1, 'reference_versions':[1,2], 'geometry_version':2, 'environment_version':1}
 
 
-@router.post('')
-async def save_report(analysis_id: str=Form(...), version_id: str=Form(...), snapshot: str=Form(...),
-                      image: UploadFile=File(...), parent_id: str|None=Form(None),owner=Depends(current_user)):
-    raw=await image.read(MAX_IMAGE+1)
+@router.post('', openapi_extra={'requestBody': {
+    'required': True, 'content': {'multipart/form-data': {'schema': {
+        'type': 'object', 'required': ['analysis_id', 'version_id', 'snapshot', 'image'],
+        'properties': {
+            **{name: {'type': 'string'} for name in ('analysis_id', 'version_id', 'parent_id', 'snapshot')},
+            'image': {'type': 'string', 'format': 'binary'},
+        },
+    }}},
+}})
+async def save_report(request: Request, owner=Depends(current_user)):
+    # Authenticate before parsing. The JSON snapshot includes the model's
+    # previews, which can exceed Starlette's default 1 MiB text part limit.
+    async with request.form(max_files=1, max_fields=4, max_part_size=MAX_SNAPSHOT_BYTES) as form:
+        allowed = {'analysis_id', 'version_id', 'parent_id', 'snapshot', 'image'}
+        if set(form) - allowed or len(form.multi_items()) != len(form):
+            raise HTTPException(422, 'Invalid report fields')
+        image = form.get('image')
+        snapshot = form.get('snapshot')
+        analysis_id, version_id = form.get('analysis_id'), form.get('version_id')
+        parent_id = form.get('parent_id')
+        if (not isinstance(image, UploadFile) or not isinstance(snapshot, str)
+                or not all(isinstance(v, str) and v for v in (analysis_id, version_id))
+                or (parent_id is not None and not isinstance(parent_id, str))):
+            raise HTTPException(422, 'Missing or invalid report fields')
+        raw = await image.read(MAX_IMAGE + 1)
     if not raw or len(raw)>MAX_IMAGE: raise HTTPException(413,'Invalid photo size')
     payload=await run_in_threadpool(validate_snapshot,snapshot,raw)
     return await run_in_threadpool(ReportStore().save,owner,_uuid(analysis_id),_uuid(version_id),

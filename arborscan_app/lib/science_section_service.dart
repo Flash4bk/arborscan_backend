@@ -11,6 +11,8 @@ import 'science_section.dart';
 class ScienceSectionService {
   final ReportHistoryService history;
   CorrectionsService get auth => history.auth;
+  bool supportsLoadComparison = false;
+  bool supportsWindLoad = false;
   ScienceSectionService({ReportHistoryService? history})
       : history = history ?? ReportHistoryService();
   static Future<void>? _writes;
@@ -96,6 +98,8 @@ class ScienceSectionService {
     try {
       final result = await history.request(
           token, http.Request('GET', ApiConfig.v4('/v4/science/capabilities')));
+      supportsLoadComparison = result['section_load_comparison'] == true;
+      supportsWindLoad = result['section_wind_load'] == true;
       return result['science_version'] == 1 &&
           result['methods'] is List &&
           (result['methods'] as List).contains(sectionMethodId);
