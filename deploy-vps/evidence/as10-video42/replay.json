@@ -1,0 +1,130 @@
+[
+  {
+    "file": "pine-full.csv",
+    "hz": 0.3763902763902763,
+    "full_interval_peak": 0.3763902763902763,
+    "blended": false,
+    "start": 0.0,
+    "end": 30.03,
+    "points": 2,
+    "first_half": null,
+    "second_half": null,
+    "quality": "Недостаточно данных для сравнения половин",
+    "competitor": null,
+    "subpixel": true,
+    "axis": "Az",
+    "ref": 0.38079835644757065,
+    "error_hz": 0.004408080057294372,
+    "error_percent": 1.1575890448732251,
+    "sensitivity": [
+      {
+        "trim_start": 0.0,
+        "trim_end": 0.1,
+        "hz": 0.37740037740037746,
+        "ref": 0.38608413203869413
+      },
+      {
+        "trim_start": 0.05,
+        "trim_end": 0.05,
+        "hz": 0.37740037740037746,
+        "ref": 0.38608413203869413
+      },
+      {
+        "trim_start": 0.1,
+        "trim_end": 0.0,
+        "hz": 0.37740037740037746,
+        "ref": 0.38608413203869413
+      }
+    ]
+  },
+  {
+    "file": "pine-crop.csv",
+    "hz": 0.3747982072382271,
+    "full_interval_peak": 0.3747982072382271,
+    "blended": false,
+    "start": 0.0,
+    "end": 30.03,
+    "points": 2,
+    "first_half": 0.3763053174696452,
+    "second_half": 0.38628038628038625,
+    "quality": "Есть второй выраженный пик",
+    "competitor": 0.1563291154985973,
+    "subpixel": false,
+    "axis": "Az",
+    "ref": 0.38079835644757065,
+    "error_hz": 0.006000149209343553,
+    "error_percent": 1.5756762359266299,
+    "sensitivity": [
+      {
+        "trim_start": 0.0,
+        "trim_end": 0.1,
+        "hz": 0.3783580530703699,
+        "ref": 0.38608413203869413
+      },
+      {
+        "trim_start": 0.05,
+        "trim_end": 0.05,
+        "hz": 0.3832748661143329,
+        "ref": 0.38608413203869413
+      },
+      {
+        "trim_start": 0.1,
+        "trim_end": 0.0,
+        "hz": 0.3801915296976632,
+        "ref": 0.38608413203869413
+      }
+    ]
+  },
+  {
+    "file": "oak-relative.csv",
+    "hz": 0.2196560593426926,
+    "full_interval_peak": 0.21107593706437375,
+    "blended": true,
+    "start": 0.0,
+    "end": 60.019,
+    "points": 3,
+    "first_half": 0.2430892405133864,
+    "second_half": 0.21338312272863658,
+    "quality": "Заметен разброс между половинами",
+    "competitor": null,
+    "subpixel": false,
+    "axis": "acc",
+    "ref": 0.2600025307066944,
+    "error_hz": 0.04034647136400177,
+    "error_percent": 15.517722559983897,
+    "sensitivity": [
+      {
+        "trim_start": 0.0,
+        "trim_end": 0.1,
+        "hz": 0.21847250482213132,
+        "ref": 0.8127724120101463
+      },
+      {
+        "trim_start": 0.05,
+        "trim_end": 0.05,
+        "hz": 0.21801621880607538,
+        "ref": 0.2598167919763499
+      },
+      {
+        "trim_start": 0.1,
+        "trim_end": 0.0,
+        "hz": 0.21237273170701562,
+        "ref": 0.25944630749420683
+      }
+    ]
+  },
+  {
+    "file": "control-beta.csv",
+    "hz": null,
+    "full_interval_peak": null,
+    "blended": null,
+    "start": null,
+    "end": null,
+    "points": null,
+    "first_half": null,
+    "second_half": null,
+    "quality": null,
+    "competitor": null,
+    "subpixel": null
+  }
+]

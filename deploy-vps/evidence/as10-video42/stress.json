@@ -1,0 +1,47 @@
+[
+  {
+    "scenario": "clean",
+    "trials": 40,
+    "reported": 40,
+    "blended": 38,
+    "within_one_bin": 40,
+    "mae_hz": 0.001155565236464779,
+    "raw_x_mae_hz": 0.0014494093570351682
+  },
+  {
+    "scenario": "noisy",
+    "trials": 40,
+    "reported": 40,
+    "blended": 40,
+    "within_one_bin": 40,
+    "mae_hz": 0.0005401641512294886,
+    "raw_x_mae_hz": 0.32558856505120276
+  },
+  {
+    "scenario": "branch",
+    "trials": 40,
+    "reported": 40,
+    "blended": 40,
+    "within_one_bin": 40,
+    "mae_hz": 0.0009638191049976333,
+    "raw_x_mae_hz": 0.7635053565900258
+  },
+  {
+    "scenario": "noise-only",
+    "trials": 40,
+    "reported": 0,
+    "blended": 0,
+    "within_one_bin": null,
+    "mae_hz": null,
+    "raw_x_mae_hz": null
+  },
+  {
+    "scenario": "reference-only",
+    "trials": 40,
+    "reported": 0,
+    "blended": 0,
+    "within_one_bin": null,
+    "mae_hz": null,
+    "raw_x_mae_hz": null
+  }
+]

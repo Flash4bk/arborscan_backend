@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
+import 'motion_consensus.dart';
 import 'motion_result.dart';
 import 'motion_export.dart';
 import 'motion_sensor.dart';
@@ -29,11 +31,67 @@ class _MotionScienceState extends State<MotionScience> {
   int sensorAxis = 0;
   String? status;
   Oscillation? estimate, reference;
+  SwayEstimate? sway;
+  Oscillation? swaySensor;
+  bool pending = true;
+  int revision = 0;
+  late final relativeTracks = [
+    for (var id = 1; id < 4; id++)
+      for (final y in [false, true]) motionSignal(r, id, y, 2),
+  ];
   late List<double?> values;
   @override
   void initState() {
     super.initState();
     calculate();
+    refreshSway();
+  }
+
+  Future<void> refreshSway() async {
+    final request = ++revision;
+    try {
+      final result = await compute(estimateSway, (
+        times: times,
+        channels: relativeTracks,
+        start: interval.start,
+        end: interval.end
+      ));
+      if (!mounted || request != revision) return;
+      setState(() {
+        sway = result;
+        pending = false;
+        compareSway();
+      });
+    } catch (_) {
+      if (!mounted || request != revision) return;
+      setState(() {
+        pending = false;
+        status = 'Не удалось сравнить движение точек.';
+      });
+    }
+  }
+
+  void compareSway() {
+    final a = sway, s = sensor;
+    swaySensor = null;
+    if (a == null || s == null) return;
+    final ref = analyzeOscillation(s.times, s.channels[sensorAxis],
+        start: a.start, end: a.end);
+    if (ref != null && ref.start - a.start <= .20 && a.end - ref.end <= .20) {
+      swaySensor = ref;
+    }
+  }
+
+  void selectInterval(RangeValues range) {
+    setState(() {
+      revision++;
+      interval = range;
+      sway = null;
+      swaySensor = null;
+      pending = true;
+      estimate = null;
+      reference = null;
+    });
   }
 
   void calculate() {
@@ -67,7 +125,46 @@ class _MotionScienceState extends State<MotionScience> {
       error == null ? null : 100 * error! / reference!.frequency!;
   String get basis =>
       ['В кадре', 'С поправкой камеры', 'Относительно точки 1'][mode];
+  List<(String, String)> get commonLines {
+    final a = sway;
+    if (a == null) {
+      return [('Общая частота', 'Недостаточно согласованных данных')];
+    }
+    final ref = swaySensor?.frequency;
+    return [
+      ('Общая частота по X и Y, Гц', show(a.hz)),
+      ('Общий период, с', show(1 / a.hz)),
+      ('Участок, с', '${show(a.start, 2)} – ${show(a.end, 2)}'),
+      ('Совпадение относительно точки 1', '${a.points} из 3 точек'),
+      ('Весь участок, Гц', show(a.full)),
+      (
+        'Способ оценки',
+        a.blended
+            ? 'Весь участок и две половины'
+            : 'Только весь участок, предварительно'
+      ),
+      ('Первая и вторая половины, Гц', '${show(a.halfA)} / ${show(a.halfB)}'),
+      ('Проверка', a.quality),
+      if (a.competitor != null) ('Второй пик, Гц', show(a.competitor)),
+      if (a.subpixel)
+        ('Ограничение', 'Полуразмах меньше пикселя по каждой оси'),
+      if (sensor != null) ...[
+        ('Датчик на общем участке, Гц', show(ref)),
+        if (ref != null)
+          (
+            'Расхождение общей частоты',
+            '${show((ref - a.hz).abs())} Гц · ${show(100 * (ref - a.hz).abs() / ref, 1)} %'
+          ),
+      ],
+    ];
+  }
+
   List<(String, String)> get summary => [
+        ...commonLines,
+        (
+          'Расчёт отдельной точки',
+          'Амплитуда, спектр и затухание ниже относятся к выбранной оси'
+        ),
         (
           'Точка',
           '${point + 1} · ${motionLabels[point]} · ${vertical ? 'Y' : 'X'}'
@@ -108,7 +205,9 @@ class _MotionScienceState extends State<MotionScience> {
       change(() {
         sensor = s;
         sensorAxis = s.bestAxis(
-            estimate?.start ?? interval.start, estimate?.end ?? interval.end);
+            sway?.start ?? estimate?.start ?? interval.start,
+            sway?.end ?? estimate?.end ?? interval.end);
+        compareSway();
         status =
             'Датчик подключён. Проверьте соответствие дерева и времени начала.';
       });
@@ -153,7 +252,45 @@ class _MotionScienceState extends State<MotionScience> {
         appBar: AppBar(title: const Text('Параметры колебаний')),
         body: SafeArea(
             child: ListView(padding: const EdgeInsets.all(16), children: [
-          Text('Измерение колебаний', style: theme.textTheme.titleLarge),
+          Text('Общая частота по нескольким точкам',
+              style: theme.textTheme.titleLarge),
+          Text(
+              'Интервал ${show(interval.start, 2)} – ${show(interval.end, 2)} с'),
+          RangeSlider(
+              values: interval,
+              max: times.last,
+              labels:
+                  RangeLabels(show(interval.start, 2), show(interval.end, 2)),
+              onChanged: busy ? null : selectInterval,
+              onChangeEnd: busy
+                  ? null
+                  : (range) {
+                      selectInterval(range);
+                      change(() {});
+                      refreshSway();
+                    }),
+          if (pending)
+            const LinearProgressIndicator()
+          else ...[
+            for (final (label, value) in commonLines)
+              Text('$label — $value',
+                  style: label.startsWith('Общая частота')
+                      ? theme.textTheme.titleMedium
+                      : null),
+            if (sway == null)
+              const Text(
+                  'Проверьте, что нижняя точка остаётся на стволе, а остальные видны на одном непрерывном участке. Попробуйте выбрать более длинный интервал.')
+            else
+              Text(sway!.blended
+                  ? 'В оценку вошли весь участок и обе половины с весами ½, ¼ и ¼.'
+                  : 'Показан предварительный результат всего участка. Проверьте разметку и повторите съёмку.'),
+          ],
+          const Text(
+              'Учитываются обе оси точек 2–4 относительно точки 1. Датчик используется только для сравнения. Сдвиг камеры вычитается вместе с движением нижней точки. Поворот камеры может исказить результат.'),
+          const Divider(height: 24),
+          Text('Отдельная точка', style: theme.textTheme.titleLarge),
+          const Text(
+              'Выбор точки, оси и поправки влияет только на график и расчёты ниже.'),
           DropdownButtonFormField<int>(
               initialValue: point,
               isExpanded: true,
@@ -189,15 +326,6 @@ class _MotionScienceState extends State<MotionScience> {
               },
               onSelectionChanged:
                   busy ? null : (v) => change(() => vertical = v.first)),
-          Text(
-              'Интервал ${show(interval.start, 2)} – ${show(interval.end, 2)} с'),
-          RangeSlider(
-              values: interval,
-              max: times.last,
-              labels:
-                  RangeLabels(show(interval.start, 2), show(interval.end, 2)),
-              onChanged: busy ? null : (v) => setState(() => interval = v),
-              onChangeEnd: busy ? null : (_) => change(() {})),
           if (a != null) ...[
             Text(
                 'Непрерывный участок ${show(a.start, 2)} – ${show(a.end, 2)} с · ${a.count} кадров'),
@@ -250,7 +378,7 @@ class _MotionScienceState extends State<MotionScience> {
           const Text(
               'CSV с первой колонкой time_s (секунды от начала видео) и ускорением в остальных. Данные должны относиться к тому же дереву и записи.'),
           OutlinedButton.icon(
-              onPressed: busy ? null : readSensor,
+              onPressed: busy || pending ? null : readSensor,
               icon: const Icon(Icons.upload_file),
               label: const Text('Открыть CSV датчика')),
           if (sensor != null) ...[
@@ -262,7 +390,19 @@ class _MotionScienceState extends State<MotionScience> {
                     sensor!.names.length,
                     (i) => DropdownMenuItem(
                         value: i, child: Text(sensor!.names[i]))),
-                onChanged: busy ? null : (v) => change(() => sensorAxis = v!)),
+                onChanged: busy
+                    ? null
+                    : (v) => change(() {
+                          sensorAxis = v!;
+                          compareSway();
+                        })),
+            if (sway != null) ...[
+              for (final (label, value) in commonLines.where((row) =>
+                  row.$1.startsWith('Датчик') ||
+                  row.$1.startsWith('Расхождение')))
+                Text('$label — $value'),
+              const Text('Для отдельной точки'),
+            ],
             Text('Частота датчика  ${show(reference?.frequency)} Гц'),
             Text('Разница  ${show(error)} Гц · ${show(relativeError, 1)} %'),
             if (reference == null)
@@ -273,11 +413,11 @@ class _MotionScienceState extends State<MotionScience> {
           if (busy) const LinearProgressIndicator(),
           const SizedBox(height: 12),
           FilledButton.icon(
-              onPressed: busy ? null : () => export(true),
+              onPressed: busy || pending ? null : () => export(true),
               icon: const Icon(Icons.picture_as_pdf_outlined),
               label: const Text('Экспорт графиков PDF')),
           OutlinedButton.icon(
-              onPressed: busy ? null : () => export(false),
+              onPressed: busy || pending ? null : () => export(false),
               icon: const Icon(Icons.table_chart_outlined),
               label: const Text('Экспорт данных CSV')),
         ])));
