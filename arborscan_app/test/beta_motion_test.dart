@@ -236,6 +236,15 @@ void main() {
         find.textContaining('Оценка массы ствола 1005.3'), 300,
         scrollable: list, maxScrolls: 40);
     expect(find.textContaining('Оценка массы ствола 1005.3'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Модель дерева и подбор β'), 350,
+        scrollable: list, maxScrolls: 30);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Модель дерева и подбор β'));
+    await tester.pumpAndSettle();
+    expect(find.text('Модель дерева и β'), findsOneWidget);
+    expect(find.text('• масса кроны'), findsOneWidget);
+    await tester.tap(find.text('К подготовке данных'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Экспорт траекторий CSV'), 400,
         scrollable: list, maxScrolls: 30);
     expect(find.text('Экспорт траекторий CSV'), findsOneWidget);
@@ -286,7 +295,7 @@ void main() {
     await tester
         .tapAt(bounds.topLeft + Offset(bounds.width * .25, bounds.height * .5));
     await tester.pumpAndSettle();
-    expect(find.text('Выбрано отметок: 1 из 2'),findsOneWidget);
+    expect(find.text('Выбрано отметок: 1 из 2'), findsOneWidget);
     await tester.ensureVisible(canvas);
     await tester.pumpAndSettle();
     bounds = tester.getRect(canvas);

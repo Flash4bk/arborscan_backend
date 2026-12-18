@@ -8,6 +8,7 @@ import 'motion_export.dart';
 import 'motion_result.dart';
 import 'motion_sensor.dart';
 import 'tree_motion.dart';
+import 'standing_beta_page.dart';
 
 class BetaMotionPage extends StatefulWidget {
   const BetaMotionPage(this.result, {super.key, this.firstFrame});
@@ -467,6 +468,15 @@ class _BetaMotionPageState extends State<BetaMotionPage> {
           'Разрывы на графиках означают отсутствующие измерения. Скорость и ускорение оцениваются по пяти соседним кадрам без пропусков и ручных скачков.'),
       const SizedBox(height: 12),
       FilledButton.icon(
+          onPressed: busy
+              ? null
+              : () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => StandingBetaPage(m, bundle!))),
+          icon: const Icon(Icons.analytics_outlined),
+          label: const Text('Модель дерева и подбор β')),
+      FilledButton.icon(
           onPressed: busy ? null : () => deliver('archive'),
           icon: const Icon(Icons.save_outlined),
           label: const Text('Сохранить отдельный анализ')),
@@ -479,7 +489,7 @@ class _BetaMotionPageState extends State<BetaMotionPage> {
           icon: const Icon(Icons.data_object),
           label: const Text('Экспорт данных для β (JSON)')),
       const Text(
-          'JSON содержит исходные отметки времени, масштаб, положения, скорости, ускорения, профиль ствола, источники и указанные условия. Подбор β выполняется на следующем этапе.'),
+          'JSON содержит исходные отметки времени, масштаб, положения, скорости, ускорения, профиль ствола, источники и условия опыта. Для расчёта используйте «Модель дерева и подбор β».'),
     ]);
   }
 

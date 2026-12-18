@@ -1,0 +1,40 @@
+[
+  {
+    "control": "forced-fit.json",
+    "true_beta_kg_s": 65.0,
+    "estimated_beta_kg_s": 64.96681467056854,
+    "absolute_beta_error_kg_s": 0.03318532943146124,
+    "relative_beta_error_percent": 0.05105435297147883,
+    "independent_reference_rmse_m": 2.8095923315320366e-07,
+    "same_reference_step_rmse_m": 1.438322841975822e-14,
+    "app_prediction_vs_independent_rk4_rmse_m": 8.126308573364075e-05,
+    "training_rmse_m": 0.00010508690828811692,
+    "held_out_rmse_m": 4.3911019223001826e-05,
+    "noise_sensitivity_interval_kg_s": [
+      52.685820113885825,
+      77.28517515283733
+    ],
+    "integration_refinement_rmse_m": 0.00025846997481054874,
+    "basis_refinement_rmse_m": 0.00010838006485910976,
+    "confidence_status": "conditional_model_estimate"
+  },
+  {
+    "control": "elastic-base-fit.json",
+    "true_beta_kg_s": 90,
+    "estimated_beta_kg_s": 89.89304890433961,
+    "absolute_beta_error_kg_s": 0.10695109566039207,
+    "relative_beta_error_percent": 0.11883455073376897,
+    "independent_reference_rmse_m": 9.033966108618056e-08,
+    "same_reference_step_rmse_m": 1.2072802219239476e-14,
+    "app_prediction_vs_independent_rk4_rmse_m": 9.919081796553259e-05,
+    "training_rmse_m": 0.00011998188713378287,
+    "held_out_rmse_m": 5.244992348953926e-05,
+    "noise_sensitivity_interval_kg_s": [
+      81.52918725610532,
+      98.31965171247091
+    ],
+    "integration_refinement_rmse_m": 0.00012953057124698793,
+    "basis_refinement_rmse_m": 0.0007529909181778897,
+    "confidence_status": "conditional_model_estimate"
+  }
+]
