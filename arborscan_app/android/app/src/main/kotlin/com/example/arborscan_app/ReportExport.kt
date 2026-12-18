@@ -10,22 +10,30 @@ import java.io.File
 
 /** Scoped PDF handoff. No storage permissions, broad provider paths or arbitrary files. */
 class ReportExport(private val activity: Activity) {
-    companion object { const val REQUEST_SAVE = 1002 }
+    companion object { const val REQUEST_SAVE = 1002; const val REQUEST_SENSOR = 1004 }
     private var pending: MethodChannel.Result? = null
     private var source: File? = null
     fun handle(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method !in listOf("save", "open", "share")) { result.notImplemented(); return }
+        if (call.method !in listOf("save", "open", "share", "read_sensor")) { result.notImplemented(); return }
         if (pending != null) { result.error("busy", "PDF operation already running", null); return }
         try {
+            if (call.method == "read_sensor") {
+                pending = result
+                activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }, REQUEST_SENSOR)
+                return
+            }
             val root = File(activity.cacheDir, "report-export").canonicalFile
             val file = File(call.argument<String>("path") ?: "").canonicalFile
-            require(file.parentFile == root && file.extension == "pdf" && file.isFile)
+            require(file.parentFile == root && (file.extension == "pdf" || call.method == "save" && file.extension == "csv") && file.isFile)
             val name = call.argument<String>("name") ?: "ArborScan.pdf"
-            require(name.matches(Regex("[A-Za-z0-9_-]+\\.pdf")))
+            require(name.matches(Regex("[A-Za-z0-9_-]+\\.(pdf|csv)")) && name.endsWith(".${file.extension}"))
             if (call.method == "save") {
                 pending = result; source = file
                 activity.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/pdf"
+                    addCategory(Intent.CATEGORY_OPENABLE); type = if (file.extension == "csv") "text/csv" else "application/pdf"
                     putExtra(Intent.EXTRA_TITLE, name)
                 }, REQUEST_SAVE)
             } else {
@@ -45,6 +53,36 @@ class ReportExport(private val activity: Activity) {
         }
     }
     fun onResult(code: Int, resultCode: Int, data: Intent?): Boolean {
+        if (code == REQUEST_SENSOR) {
+            val callback = pending ?: return true
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                pending = null
+                callback.success(null)
+                return true
+            }
+            Thread {
+                val text = try {
+                    activity.contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer = java.io.ByteArrayOutputStream()
+                        val chunk = ByteArray(8192)
+                        while (true) {
+                            val n = input.read(chunk)
+                            if (n < 0) break
+                            require(buffer.size() + n <= 2 * 1024 * 1024)
+                            buffer.write(chunk, 0, n)
+                        }
+                        buffer.toString("UTF-8")
+                    }
+                } catch (_: Exception) { null }
+                activity.runOnUiThread {
+                    pending = null
+                    if (text == null) callback.error("read_failed", "Cannot read sensor CSV", null)
+                    else callback.success(text)
+                }
+            }.start()
+            return true
+        }
         if (code != REQUEST_SAVE) return false
         val callback = pending ?: return true
         val file = source

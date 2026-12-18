@@ -2,7 +2,7 @@ name: arborscan_app
 description: ArborScan mobile application
 publish_to: 'none'
 
-version: 1.5.0-dynamics.2+40
+version: 1.5.0-dynamics.3+41
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

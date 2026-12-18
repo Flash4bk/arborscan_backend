@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'motion_result.dart';
 import 'tree_motion.dart';
+import 'motion_science_page.dart';
 
 String _sec(int us) => (us / 1e6).toStringAsFixed(2).replaceAll('.', ',');
 String _stamp(DateTime d) {
@@ -120,6 +121,14 @@ class _MotionChartsState extends State<MotionCharts> {
                 const Text(
                     'Показана непрерывность отслеживания. Точность координат не проверена.'),
               ],
+              FilledButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => MotionScience(r,
+                              vertical: vertical, stable: stable))),
+                  icon: const Icon(Icons.analytics_outlined),
+                  label: const Text('Параметры колебаний и экспорт')),
               const Divider(height: 24),
               Text('Смещение от первого кадра',
                   style: theme.textTheme.titleMedium),
