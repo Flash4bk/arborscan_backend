@@ -1,0 +1,28 @@
+{
+  "source": "ArborScan 41 S24 synthetic control CSV",
+  "synthetic_scale_m_px": 0.01,
+  "frames": 321,
+  "point": 4,
+  "counts": [
+    321,
+    317,
+    317
+  ],
+  "quantity": [
+    "dx_m",
+    "vx_m_s",
+    "ax_m_s2"
+  ],
+  "rmse": [
+    0.002474526977917355,
+    0.009950336921387156,
+    0.06025570551909454
+  ],
+  "reference_peak_abs": [
+    0.2327295675376171,
+    0.29231385686841177,
+    0.711779767058542
+  ],
+  "reference_formula": "x=0.12*exp(-0.05*t)*cos(2*pi*0.4*t)-0.12",
+  "positions_reconstructed_from_relative_pixel_tracks": true
+}

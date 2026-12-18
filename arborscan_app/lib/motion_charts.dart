@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'motion_result.dart';
 import 'tree_motion.dart';
 import 'motion_science_page.dart';
+import 'beta_motion_page.dart';
 
 String _sec(int us) => (us / 1e6).toStringAsFixed(2).replaceAll('.', ',');
 String _stamp(DateTime d) {
@@ -12,9 +13,11 @@ String _stamp(DateTime d) {
 }
 
 class MotionCharts extends StatefulWidget {
-  const MotionCharts(this.data, {super.key, this.saved = false});
+  const MotionCharts(this.data,
+      {super.key, this.saved = false, this.firstFrame});
   final MotionResult data;
   final bool saved;
+  final File? firstFrame;
   @override
   State<MotionCharts> createState() => _MotionChartsState();
 }
@@ -122,6 +125,14 @@ class _MotionChartsState extends State<MotionCharts> {
                     'Показана непрерывность отслеживания. Точность координат не проверена.'),
               ],
               FilledButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => BetaMotionPage(r,
+                              firstFrame: widget.firstFrame))),
+                  icon: const Icon(Icons.calculate_outlined),
+                  label: const Text('Подготовка расчёта β')),
+              OutlinedButton.icon(
                   onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -348,11 +359,16 @@ class _MotionHistoryState extends State<MotionHistory> {
                                         '${_stamp(d.created)} · ${d.complete}/${d.times.length}'),
                                 onTap: d == null
                                     ? null
-                                    : () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                            builder: (_) =>
-                                                MotionCharts(d, saved: true))),
+                                    : () async {
+                                        await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (_) => MotionCharts(d,
+                                                    saved: true)));
+                                        if (mounted) {
+                                          setState(() => files = store.list());
+                                        }
+                                      },
                                 trailing: IconButton(
                                     icon: const Icon(Icons.delete_outline),
                                     tooltip: 'Удалить',

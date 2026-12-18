@@ -386,8 +386,11 @@ class _TreeMotionTabState extends State<TreeMotionTab>
             onPressed: () {
               setState(_stop);
               final result = c.result('Дерево · ${_time(c.times.last)}');
-              Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => MotionCharts(result)));
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => MotionCharts(result,
+                          firstFrame: File('${c.folder}/0.jpg'))));
             }),
       if (i == 0 && c.trees.isEmpty && !ready)
         Text(c.modelError

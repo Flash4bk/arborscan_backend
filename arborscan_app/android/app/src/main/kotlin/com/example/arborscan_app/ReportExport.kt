@@ -8,7 +8,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-/** Scoped PDF handoff. No storage permissions, broad provider paths or arbitrary files. */
+/** Scoped report handoff and document import. */
 class ReportExport(private val activity: Activity) {
     companion object { const val REQUEST_SAVE = 1002; const val REQUEST_SENSOR = 1004 }
     private var pending: MethodChannel.Result? = null
@@ -27,13 +27,18 @@ class ReportExport(private val activity: Activity) {
             }
             val root = File(activity.cacheDir, "report-export").canonicalFile
             val file = File(call.argument<String>("path") ?: "").canonicalFile
-            require(file.parentFile == root && (file.extension == "pdf" || call.method == "save" && file.extension == "csv") && file.isFile)
+            require(file.parentFile == root && (file.extension == "pdf" || call.method == "save" && file.extension in listOf("csv", "json")) && file.isFile)
             val name = call.argument<String>("name") ?: "ArborScan.pdf"
-            require(name.matches(Regex("[A-Za-z0-9_-]+\\.(pdf|csv)")) && name.endsWith(".${file.extension}"))
+            require(name.matches(Regex("[A-Za-z0-9_-]+\\.(pdf|csv|json)")) && name.endsWith(".${file.extension}"))
             if (call.method == "save") {
                 pending = result; source = file
                 activity.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE); type = if (file.extension == "csv") "text/csv" else "application/pdf"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = when(file.extension) {
+                        "csv" -> "text/csv"
+                        "json" -> "application/json"
+                        else -> "application/pdf"
+                    }
                     putExtra(Intent.EXTRA_TITLE, name)
                 }, REQUEST_SAVE)
             } else {

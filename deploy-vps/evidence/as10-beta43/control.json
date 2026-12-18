@@ -1,0 +1,1137 @@
+{
+  "schema": "arborscan-standing-tree-observation-v1",
+  "experiment_type": "standing_tree_planar_observation",
+  "name": "Контроль 43",
+  "analysis_created": "2026-01-01T00:00:00.000",
+  "frame_dimensions_px": [
+    401,
+    301
+  ],
+  "calibration": {
+    "length_m": 10.0,
+    "length_px": 400.0,
+    "m_per_px": 0.025,
+    "reference_method": "manual_processed_frame_pixels"
+  },
+  "coordinate_frame": {
+    "origin": "point_1_at_first_frame",
+    "origin_height_above_ground_m": null,
+    "axes": [
+      "x_right",
+      "z_up"
+    ],
+    "camera_reference": "correctedTranslation",
+    "metric_assumption": "constant_scale_same_plane_no_rotation_or_zoom"
+  },
+  "derivative_method": "local_quadratic_5_actual_timestamps_no_gap_or_anchor_crossing",
+  "inputs": {
+    "synthetic": true,
+    "known_camera": "(2t, -4t) px"
+  },
+  "stem": {
+    "method": "piecewise_circular_frusta_v1",
+    "profile": [
+      {
+        "height_m": 0.0,
+        "diameter_m": 0.4
+      },
+      {
+        "height_m": 10.0,
+        "diameter_m": 0.4
+      }
+    ],
+    "density_kg_m3": 800.0,
+    "volume_m3": 1.2566370614359175,
+    "stem_mass_kg": 1005.309649148734,
+    "segments": [
+      {
+        "z0_m": 0.0,
+        "z1_m": 10.0,
+        "volume_m3": 1.2566370614359175,
+        "stem_mass_kg": 1005.309649148734
+      }
+    ]
+  },
+  "density_source": "synthetic 800 kg/m3",
+  "geometry_source": "analytic cylinder",
+  "crown_mass_kg": null,
+  "elastic_modulus_pa": null,
+  "wind": null,
+  "beta_kg_s": null,
+  "points": [
+    {
+      "id": 1,
+      "label": "Низ ствола"
+    },
+    {
+      "id": 2,
+      "label": "Середина ствола"
+    },
+    {
+      "id": 3,
+      "label": "Низ кроны"
+    },
+    {
+      "id": 4,
+      "label": "Верх кроны"
+    }
+  ],
+  "frames": [
+    {
+      "time_s": 0.0,
+      "raw_normalized_points": [
+        [
+          0.4,
+          0.8
+        ],
+        [
+          0.4,
+          0.6200000000000001
+        ],
+        [
+          0.4,
+          0.44000000000000006
+        ],
+        [
+          0.4,
+          0.26
+        ]
+      ],
+      "camera_shift_px": [
+        0.0,
+        -0.0
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.0,
+            0.0
+          ],
+          "displacement_xz_m": [
+            0.0,
+            0.0
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.0,
+            1.3499999999999996
+          ],
+          "displacement_xz_m": [
+            0.0,
+            0.0
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.0,
+            2.7
+          ],
+          "displacement_xz_m": [
+            0.0,
+            0.0
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.0,
+            4.05
+          ],
+          "displacement_xz_m": [
+            0.0,
+            0.0
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 0.125,
+      "raw_normalized_points": [
+        [
+          0.403203125,
+          0.7946458333333334
+        ],
+        [
+          0.40578125,
+          0.6109583333333334
+        ],
+        [
+          0.408359375,
+          0.42727083333333343
+        ],
+        [
+          0.4109375,
+          0.24358333333333335
+        ]
+      ],
+      "camera_shift_px": [
+        0.25,
+        -0.5
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.025781249999999735,
+            0.02765624999999995
+          ],
+          "displacement_xz_m": [
+            0.025781249999999735,
+            0.02765624999999995
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.0515624999999996,
+            1.4053125000000002
+          ],
+          "displacement_xz_m": [
+            0.0515624999999996,
+            0.05531250000000054
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.07734375000000003,
+            2.7829687499999998
+          ],
+          "displacement_xz_m": [
+            0.07734375000000003,
+            0.08296874999999959
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.1031249999999999,
+            4.160625
+          ],
+          "displacement_xz_m": [
+            0.1031249999999999,
+            0.11062499999999975
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 0.263,
+      "raw_normalized_points": [
+        [
+          0.40692084500000003,
+          0.7888800093333334
+        ],
+        [
+          0.41252669000000003,
+          0.6012666853333335
+        ],
+        [
+          0.418132535,
+          0.4136533613333334
+        ],
+        [
+          0.42373838,
+          0.22604003733333336
+        ]
+      ],
+      "camera_shift_px": [
+        0.526,
+        -1.052
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.05605845000000009,
+            0.05709993000000018
+          ],
+          "displacement_xz_m": [
+            0.05605845000000009,
+            0.05709993000000018
+          ],
+          "velocity_xz_m_s": [
+            0.22630000000000064,
+            0.20921999999999985
+          ],
+          "acceleration_xz_m_s2": [
+            0.1000000000000093,
+            -0.06000000000000591
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.11211690000000007,
+            1.4641998599999992
+          ],
+          "displacement_xz_m": [
+            0.11211690000000007,
+            0.1141998599999996
+          ],
+          "velocity_xz_m_s": [
+            0.4526000000000012,
+            0.4184399999999987
+          ],
+          "acceleration_xz_m_s2": [
+            0.20000000000000906,
+            -0.11999999999999697
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.16817535000000006,
+            2.87129979
+          ],
+          "displacement_xz_m": [
+            0.16817535000000006,
+            0.17129978999999995
+          ],
+          "velocity_xz_m_s": [
+            0.6789000000000002,
+            0.6276600000000006
+          ],
+          "acceleration_xz_m_s2": [
+            0.30000000000000115,
+            -0.1799999999999873
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.22423380000000004,
+            4.2783997199999995
+          ],
+          "displacement_xz_m": [
+            0.22423380000000004,
+            0.22839971999999964
+          ],
+          "velocity_xz_m_s": [
+            0.9052000000000002,
+            0.8368800000000001
+          ],
+          "acceleration_xz_m_s2": [
+            0.40000000000000563,
+            -0.239999999999995
+          ],
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 0.381,
+      "raw_normalized_points": [
+        [
+          0.410250805,
+          0.784070644
+        ],
+        [
+          0.41859661000000004,
+          0.5932212880000002
+        ],
+        [
+          0.426942415,
+          0.4023719320000001
+        ],
+        [
+          0.43528822,
+          0.211522576
+        ]
+      ],
+      "camera_shift_px": [
+        0.762,
+        -1.524
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.08345804999999974,
+            0.08137017000000005
+          ],
+          "displacement_xz_m": [
+            0.08345804999999974,
+            0.08137017000000005
+          ],
+          "velocity_xz_m_s": [
+            0.23810000000000023,
+            0.20213999999999963
+          ],
+          "acceleration_xz_m_s2": [
+            0.09999999999999173,
+            -0.06000000000000371
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.16691610000000012,
+            1.512740339999999
+          ],
+          "displacement_xz_m": [
+            0.16691610000000012,
+            0.16274033999999937
+          ],
+          "velocity_xz_m_s": [
+            0.4762000000000011,
+            0.4042799999999987
+          ],
+          "acceleration_xz_m_s2": [
+            0.1999999999999882,
+            -0.11999999999997875
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.25037414999999996,
+            2.94411051
+          ],
+          "displacement_xz_m": [
+            0.25037414999999996,
+            0.24411050999999961
+          ],
+          "velocity_xz_m_s": [
+            0.7142999999999999,
+            0.6064200000000008
+          ],
+          "acceleration_xz_m_s2": [
+            0.30000000000000165,
+            -0.18000000000000313
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.3338321999999998,
+            4.37548068
+          ],
+          "displacement_xz_m": [
+            0.3338321999999998,
+            0.3254806800000001
+          ],
+          "velocity_xz_m_s": [
+            0.9523999999999998,
+            0.8085600000000003
+          ],
+          "acceleration_xz_m_s2": [
+            0.3999999999999956,
+            -0.24000000000000235
+          ],
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 0.521,
+      "raw_normalized_points": [
+        [
+          0.41438220500000006,
+          0.7785090973333334
+        ],
+        [
+          0.42615941000000007,
+          0.5839648613333335
+        ],
+        [
+          0.43793661500000003,
+          0.3894206253333334
+        ],
+        [
+          0.44971382000000004,
+          0.19487638933333334
+        ]
+      ],
+      "camera_shift_px": [
+        1.042,
+        -2.084
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.11777205000000038,
+            0.10908176999999984
+          ],
+          "displacement_xz_m": [
+            0.11777205000000038,
+            0.10908176999999984
+          ],
+          "velocity_xz_m_s": [
+            0.2521000000000004,
+            0.19373999999999914
+          ],
+          "acceleration_xz_m_s2": [
+            0.10000000000000454,
+            -0.059999999999998804
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.23554410000000048,
+            1.5681635399999994
+          ],
+          "displacement_xz_m": [
+            0.23554410000000048,
+            0.2181635399999997
+          ],
+          "velocity_xz_m_s": [
+            0.5042000000000006,
+            0.3874800000000004
+          ],
+          "acceleration_xz_m_s2": [
+            0.19999999999999887,
+            -0.12000000000000138
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.3533161500000001,
+            3.0272453100000005
+          ],
+          "displacement_xz_m": [
+            0.3533161500000001,
+            0.32724531000000034
+          ],
+          "velocity_xz_m_s": [
+            0.7563000000000007,
+            0.5812200000000004
+          ],
+          "acceleration_xz_m_s2": [
+            0.3000000000000068,
+            -0.18000000000000382
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.4710882000000002,
+            4.48632708
+          ],
+          "displacement_xz_m": [
+            0.4710882000000002,
+            0.43632707999999987
+          ],
+          "velocity_xz_m_s": [
+            1.008400000000001,
+            0.7749599999999999
+          ],
+          "acceleration_xz_m_s2": [
+            0.40000000000001196,
+            -0.24000000000000923
+          ],
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 0.642,
+      "raw_normalized_points": [
+        [
+          0.41811082,
+          0.7738286560000001
+        ],
+        [
+          0.43301164000000003,
+          0.5762173120000001
+        ],
+        [
+          0.44791246,
+          0.37860596800000007
+        ],
+        [
+          0.46281328,
+          0.180994624
+        ]
+      ],
+      "camera_shift_px": [
+        1.284,
+        -2.568
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.14900819999999973,
+            0.13208507999999988
+          ],
+          "displacement_xz_m": [
+            0.14900819999999973,
+            0.13208507999999988
+          ],
+          "velocity_xz_m_s": [
+            0.2641999999999999,
+            0.18647999999999965
+          ],
+          "acceleration_xz_m_s2": [
+            0.09999999999998839,
+            -0.059999999999995245
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.29801640000000007,
+            1.6141701599999994
+          ],
+          "displacement_xz_m": [
+            0.29801640000000007,
+            0.2641701599999997
+          ],
+          "velocity_xz_m_s": [
+            0.5284000000000001,
+            0.3729600000000007
+          ],
+          "acceleration_xz_m_s2": [
+            0.19999999999999513,
+            -0.12000000000000285
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.4470246,
+            3.09625524
+          ],
+          "displacement_xz_m": [
+            0.4470246,
+            0.3962552399999999
+          ],
+          "velocity_xz_m_s": [
+            0.7926000000000004,
+            0.5594399999999997
+          ],
+          "acceleration_xz_m_s2": [
+            0.29999999999999527,
+            -0.18000000000001354
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.5960327999999997,
+            4.57834032
+          ],
+          "displacement_xz_m": [
+            0.5960327999999997,
+            0.5283403199999999
+          ],
+          "velocity_xz_m_s": [
+            1.0568000000000013,
+            0.7459199999999999
+          ],
+          "acceleration_xz_m_s2": [
+            0.4000000000000035,
+            -0.2399999999999908
+          ],
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 0.77,
+      "raw_normalized_points": [
+        [
+          0.42221450000000005,
+          0.7690049333333334
+        ],
+        [
+          0.44057900000000005,
+          0.5682765333333335
+        ],
+        [
+          0.45894350000000006,
+          0.3675481333333334
+        ],
+        [
+          0.47730800000000007,
+          0.16681973333333336
+        ]
+      ],
+      "camera_shift_px": [
+        1.54,
+        -3.08
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.18364500000000028,
+            0.15546299999999968
+          ],
+          "displacement_xz_m": [
+            0.18364500000000028,
+            0.15546299999999968
+          ],
+          "velocity_xz_m_s": [
+            0.2769999999999993,
+            0.17880000000000018
+          ],
+          "acceleration_xz_m_s2": [
+            0.10000000000000644,
+            -0.05999999999999596
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.3672900000000004,
+            1.6609259999999992
+          ],
+          "displacement_xz_m": [
+            0.3672900000000004,
+            0.3109259999999996
+          ],
+          "velocity_xz_m_s": [
+            0.5539999999999995,
+            0.3576000000000006
+          ],
+          "acceleration_xz_m_s2": [
+            0.20000000000000023,
+            -0.1199999999999937
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.5509350000000004,
+            3.166389
+          ],
+          "displacement_xz_m": [
+            0.5509350000000004,
+            0.46638899999999994
+          ],
+          "velocity_xz_m_s": [
+            0.8310000000000004,
+            0.5363999999999992
+          ],
+          "acceleration_xz_m_s2": [
+            0.2999999999999973,
+            -0.1799999999999899
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.7345800000000005,
+            4.6718519999999994
+          ],
+          "displacement_xz_m": [
+            0.7345800000000005,
+            0.6218519999999996
+          ],
+          "velocity_xz_m_s": [
+            1.1080000000000005,
+            0.7152000000000012
+          ],
+          "acceleration_xz_m_s2": [
+            0.39999999999999614,
+            -0.2399999999999874
+          ],
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 0.901,
+      "raw_normalized_points": [
+        [
+          0.426584005,
+          0.7642038706666667
+        ],
+        [
+          0.44866301000000003,
+          0.5604210746666668
+        ],
+        [
+          0.470742015,
+          0.35663827866666675
+        ],
+        [
+          0.49282102000000005,
+          0.1528554826666667
+        ]
+      ],
+      "camera_shift_px": [
+        1.802,
+        -3.604
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.22079004999999965,
+            0.17837096999999988
+          ],
+          "displacement_xz_m": [
+            0.22079004999999965,
+            0.17837096999999988
+          ],
+          "velocity_xz_m_s": [
+            0.29009999999999997,
+            0.17094000000000054
+          ],
+          "acceleration_xz_m_s2": [
+            0.0999999999999961,
+            -0.05999999999999534
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.44158010000000014,
+            1.7067419399999995
+          ],
+          "displacement_xz_m": [
+            0.44158010000000014,
+            0.3567419399999998
+          ],
+          "velocity_xz_m_s": [
+            0.5802000000000004,
+            0.34187999999999996
+          ],
+          "acceleration_xz_m_s2": [
+            0.2000000000000042,
+            -0.1200000000000078
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.66237015,
+            3.23511291
+          ],
+          "displacement_xz_m": [
+            0.66237015,
+            0.5351129099999996
+          ],
+          "velocity_xz_m_s": [
+            0.8703000000000001,
+            0.5128200000000009
+          ],
+          "acceleration_xz_m_s2": [
+            0.2999999999999977,
+            -0.17999999999998587
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.8831602000000004,
+            4.76348388
+          ],
+          "displacement_xz_m": [
+            0.8831602000000004,
+            0.7134838800000001
+          ],
+          "velocity_xz_m_s": [
+            1.1604000000000012,
+            0.6837600000000006
+          ],
+          "acceleration_xz_m_s2": [
+            0.3999999999999952,
+            -0.24000000000000804
+          ],
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 1.037,
+      "raw_normalized_points": [
+        [
+          0.431301845,
+          0.7593648093333334
+        ],
+        [
+          0.45741869,
+          0.5525562853333335
+        ],
+        [
+          0.483535535,
+          0.3457477613333334
+        ],
+        [
+          0.50965238,
+          0.13893923733333335
+        ]
+      ],
+      "camera_shift_px": [
+        2.074,
+        -4.148
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.26116844999999994,
+            0.20106392999999995
+          ],
+          "displacement_xz_m": [
+            0.26116844999999994,
+            0.20106392999999995
+          ],
+          "velocity_xz_m_s": [
+            0.3036999999999999,
+            0.1627800000000007
+          ],
+          "acceleration_xz_m_s2": [
+            0.10000000000001145,
+            -0.06000000000000356
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.5223369,
+            1.7521278599999996
+          ],
+          "displacement_xz_m": [
+            0.5223369,
+            0.40212786
+          ],
+          "velocity_xz_m_s": [
+            0.6073999999999997,
+            0.3255600000000014
+          ],
+          "acceleration_xz_m_s2": [
+            0.20000000000000134,
+            -0.1199999999999908
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.7835053500000001,
+            3.30319179
+          ],
+          "displacement_xz_m": [
+            0.7835053500000001,
+            0.6031917899999999
+          ],
+          "velocity_xz_m_s": [
+            0.9110999999999991,
+            0.4883400000000004
+          ],
+          "acceleration_xz_m_s2": [
+            0.29999999999999855,
+            -0.18000000000000416
+          ],
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            1.0446738,
+            4.85425572
+          ],
+          "displacement_xz_m": [
+            1.0446738,
+            0.8042557200000005
+          ],
+          "velocity_xz_m_s": [
+            1.2147999999999983,
+            0.6511200000000007
+          ],
+          "acceleration_xz_m_s2": [
+            0.3999999999999861,
+            -0.24000000000000923
+          ],
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 1.16,
+      "raw_normalized_points": [
+        [
+          0.435728,
+          0.7551157333333334
+        ],
+        [
+          0.46565600000000007,
+          0.5456981333333335
+        ],
+        [
+          0.495584,
+          0.33628053333333335
+        ],
+        [
+          0.5255120000000001,
+          0.12686293333333334
+        ]
+      ],
+      "camera_shift_px": [
+        2.32,
+        -4.64
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.2992799999999998,
+            0.22063200000000008
+          ],
+          "displacement_xz_m": [
+            0.2992799999999998,
+            0.22063200000000008
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.5985600000000005,
+            1.791263999999999
+          ],
+          "displacement_xz_m": [
+            0.5985600000000005,
+            0.44126399999999943
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.8978400000000001,
+            3.3618960000000007
+          ],
+          "displacement_xz_m": [
+            0.8978400000000001,
+            0.6618960000000005
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            1.1971200000000006,
+            4.932528
+          ],
+          "displacement_xz_m": [
+            1.1971200000000006,
+            0.8825279999999998
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        }
+      ]
+    },
+    {
+      "time_s": 1.283,
+      "raw_normalized_points": [
+        [
+          0.440305445,
+          0.7509876893333334
+        ],
+        [
+          0.47419589,
+          0.5390820453333334
+        ],
+        [
+          0.508086335,
+          0.3271764013333334
+        ],
+        [
+          0.5419767799999999,
+          0.11527075733333336
+        ]
+      ],
+      "camera_shift_px": [
+        2.566,
+        -5.132
+      ],
+      "points": [
+        {
+          "position_xz_m": [
+            0.33890445,
+            0.23929233000000003
+          ],
+          "displacement_xz_m": [
+            0.33890445,
+            0.23929233000000003
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            0.6778088999999999,
+            1.8285846600000002
+          ],
+          "displacement_xz_m": [
+            0.6778088999999999,
+            0.47858466000000055
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            1.0167133499999996,
+            3.41787699
+          ],
+          "displacement_xz_m": [
+            1.0167133499999996,
+            0.7178769899999997
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        },
+        {
+          "position_xz_m": [
+            1.3556177999999992,
+            5.00716932
+          ],
+          "displacement_xz_m": [
+            1.3556177999999992,
+            0.9571693200000002
+          ],
+          "velocity_xz_m_s": null,
+          "acceleration_xz_m_s2": null,
+          "manual_anchor": false
+        }
+      ]
+    }
+  ],
+  "validation": {
+    "case": "analytic_quadratic_4_points",
+    "expected_at_s": 0.642,
+    "point": 4,
+    "displacement_xz_m": [
+      0.5960328,
+      0.52834032
+    ],
+    "velocity_xz_m_s": [
+      1.0568,
+      0.74592
+    ],
+    "acceleration_xz_m_s2": [
+      0.4,
+      -0.24
+    ],
+    "cone_volume_m3": 0.4188790204786392,
+    "cone_mass_kg": 335.10321638291134
+  }
+}

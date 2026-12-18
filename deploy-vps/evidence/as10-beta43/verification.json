@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "frames": 11,
+  "physical_point_observations": 44,
+  "velocity_acceleration_observations": 28,
+  "max_error": {
+    "displacement_m": 6.661338147750939e-16,
+    "velocity_m_s": 1.7763568394002505e-15,
+    "acceleration_m_s2": 2.1246893133763933e-14,
+    "speed_m_s": 4.737006342736549e-10
+  },
+  "csv_vs_json_max_abs_error": 2.1246893133763933e-14,
+  "cylinder_m3": 1.2566370614359175,
+  "cylinder_kg": 1005.309649148734,
+  "cone_m3": 0.4188790204786392,
+  "cone_kg": 335.10321638291134,
+  "scale_m_per_px": 0.025,
+  "example_point4_at_0_642_s": {
+    "position_xz_m": [
+      0.5960327999999997,
+      4.57834032
+    ],
+    "displacement_xz_m": [
+      0.5960327999999997,
+      0.5283403199999999
+    ],
+    "velocity_xz_m_s": [
+      1.0568000000000013,
+      0.7459199999999999
+    ],
+    "acceleration_xz_m_s2": [
+      0.4000000000000035,
+      -0.2399999999999908
+    ],
+    "manual_anchor": false
+  }
+}

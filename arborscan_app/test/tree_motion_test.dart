@@ -91,7 +91,12 @@ void main() {
     expect(find.textContaining('v39   1'), findsOneWidget);
     for (final text in ['Y вниз', 'Вычесть сдвиг камеры']) {
       final f = find.text(text);
-      await tester.ensureVisible(f);
+      if (f.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(f, 140,
+            scrollable: find.byType(Scrollable).first);
+      } else {
+        await tester.ensureVisible(f);
+      }
       await tester.pumpAndSettle();
       await tester.tap(f);
       await tester.pumpAndSettle();

@@ -6,17 +6,9 @@ import 'package:path_provider/path_provider.dart';
 /// Times are decoder presentation timestamps in microseconds, coordinates are
 /// normalized to the upright preview, camera shifts use preview pixels.
 class MotionResult {
-  MotionResult(
-      this.name,
-      this.width,
-      this.height,
-      this.times,
-      this.rows,
-      this.camera,
-      this.recoveries,
-      this.comparison,
-      this.anchors,
-      this.created) {
+  MotionResult(this.name, this.width, this.height, this.times, this.rows,
+      this.camera, this.recoveries, this.comparison, this.anchors, this.created,
+      {this.betaSetup}) {
     if (width < 2 ||
         height < 2 ||
         times.length < 2 ||
@@ -41,6 +33,7 @@ class MotionResult {
   final List<List<Offset?>> rows;
   final List<Offset?> camera;
   final Map anchors;
+  final Map<String, dynamic>? betaSetup;
   int get complete => rows.where((r) => !r.contains(null)).length;
   int get reliable => camera.skip(1).whereType<Offset>().length;
   int get returns => recoveries.reduce((a, b) => a + b);
@@ -69,7 +62,8 @@ class MotionResult {
       'recoveries': recoveries,
       'comparison': comparison,
       'anchors': anchors,
-      'created': created.toIso8601String()
+      'created': created.toIso8601String(),
+      if (betaSetup != null) 'beta_setup': betaSetup,
     };
   }
 
@@ -90,7 +84,10 @@ class MotionResult {
         (data['recoveries'] as List).cast<int>(),
         (data['comparison'] as List).cast<int>(),
         data['anchors'],
-        DateTime.parse(data['created']));
+        DateTime.parse(data['created']),
+        betaSetup: data['beta_setup'] is Map
+            ? Map<String, dynamic>.from(data['beta_setup'] as Map)
+            : null);
   }
 }
 
