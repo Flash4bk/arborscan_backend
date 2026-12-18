@@ -1,3 +1,5 @@
+import 'package:arborscan_app/motion_result.dart';
+import 'package:arborscan_app/motion_charts.dart';
 import 'dart:io';
 
 import 'package:arborscan_app/app_theme.dart';
@@ -32,6 +34,71 @@ List<List<List<double>?>> result() => List.generate(
     3, (i) => List.generate(4, (j) => i == 1 && j == 2 ? null : [.5, .5, .9]));
 
 void main() {
+  MotionResult sample() {
+    final c = MotionClip(clip());
+    c.accept({
+      'rows': result(),
+      'camera': [
+        [0.0, 0.0, 0.0],
+        null,
+        [2.0, -3.0, 6.0]
+      ],
+      'recoveries': [0, 0, 1, 0],
+      'comparison': [1, 2, 1, 1]
+    });
+    return c.result('Испытание');
+  }
+
+  test(
+      'graph subtracts camera translation independently and never invents data',
+      () {
+    final r = sample();
+    expect(r.delta(1, 0, false), Offset.zero);
+    expect(r.delta(1, 0, true), isNull);
+    expect(r.delta(1, 2, false), isNull);
+    expect(r.delta(2, 0, true), const Offset(-2, 3));
+    expect(r.returns, 1);
+    expect(r.reliable, 1);
+    expect(r.complete, 2);
+  });
+  test('reopen without cache or media preserves points, gaps and timing',
+      () async {
+    final folder = Directory.systemTemp.createTempSync('arbor-results');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final a = MotionArchive(folder);
+    final first = await a.save(sample());
+    await a.save(sample());
+    final fresh = MotionArchive(folder);
+    expect((await fresh.list()).length, 2);
+    final restored = await fresh.read(first);
+    expect(restored.delta(2, 0, true), const Offset(-2, 3));
+    expect(restored.firstLost, 1);
+    expect(restored.times, [0, 120000, 260000]);
+    expect(restored.anchors['0']['0'], [.5, .9]);
+    expect(restored.comparison, [1, 2, 1, 1]);
+  });
+  testWidgets(
+      'review graphs, change axis, hide correction and guard saved version',
+      (tester) async {
+    tester.view.physicalSize = const Size(340, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light(), home: MotionCharts(sample(), saved: true)));
+    await tester.pumpAndSettle();
+    expect(find.text('Сохранить результат'), findsNothing);
+    expect(find.textContaining('v39   1'), findsOneWidget);
+    for (final text in ['Y вниз', 'Вычесть сдвиг камеры']) {
+      final f = find.text(text);
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   test('independent manual keyframes, undo, gap and reset', () {
     final c = MotionClip(clip());
     expect(c.ready, isTrue);

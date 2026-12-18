@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-18",
+  "tasks": [
+    "AS-10",
+    "AS-13",
+    "AS-16",
+    "AS-17"
+  ],
+  "device": "Galaxy S24 Ultra SM-S928B",
+  "android": 17,
+  "screen": "1080x2340",
+  "package": "com.example.arborscan_app",
+  "previous_version": 37,
+  "previous_sha256": "370e5328ab5b8971e2fe3f406f858219c9986094a3683bee85b3c41bf29ee25f",
+  "installed_version": 39,
+  "version_name": "1.5.0-dynamics.1",
+  "installed_sha256": "eae6934bee8c2a4496a8ddb57814e170151c337dc4836c21eb413981720ee73e",
+  "sha256_checked_on_device": true,
+  "install": "adb install -r, no uninstall or data clear",
+  "video_dir": "Movies/ArborScan39",
+  "media_sha256_verified_on_phone": {
+    "01-Ash.webm": "08217971dfa58355fc8fbe1177eee11fc6ecc9d52fbe7510161ef2e6a84f8394",
+    "02-Pines.mp4": "c453f5218dca8339f2ea300a6931262c369f74ba240b3cc2d98cc8a3e5988612",
+    "03-Oak.mp4": "1b8af4a3223fc73faf129bf4a643437fabd402db05ffdf978f75f0c32c555280"
+  },
+  "test_method": "Physical device UI via ADB. Taps listed in display pixels, origin top left. Times and frame indices as displayed in the Android app.",
+  "results": {
+    "01-Ash.webm": {
+      "automatic_mask": true,
+      "automatic_points": 4,
+      "frames": 162,
+      "first_gap_s": 0.4,
+      "point": 4,
+      "manual_correction_px": [
+        463,
+        646
+      ],
+      "confirmed_after_recalculation": true,
+      "next_gap_s": 0.5,
+      "complete": false
+    },
+    "02-Pines.mp4": {
+      "automatic_mask": false,
+      "initial_manual_px": [
+        [
+          377,
+          1094
+        ],
+        [
+          362,
+          1046
+        ],
+        [
+          348,
+          1013
+        ],
+        [
+          322,
+          942
+        ]
+      ],
+      "play_pause": true,
+      "manual_correction": {
+        "frame": 118,
+        "time_s": 14.65,
+        "point": 3,
+        "px": [
+          350,
+          1010
+        ]
+      },
+      "frames": 241,
+      "last_frame_checked": true,
+      "gaps_reported_before_edit": false,
+      "gaps_reported_after_edit": false
+    },
+    "03-Oak.mp4": {
+      "automatic_mask": false,
+      "initial_manual_px": [
+        [
+          581,
+          1051
+        ],
+        [
+          569,
+          948
+        ],
+        [
+          545,
+          835
+        ],
+        [
+          514,
+          734
+        ]
+      ],
+      "corrections_time_s_point_px": [
+        [
+          28.39,
+          4,
+          514,
+          732
+        ],
+        [
+          30.53,
+          1,
+          581,
+          1051
+        ],
+        [
+          39.26,
+          4,
+          514,
+          737
+        ],
+        [
+          45.89,
+          4,
+          514,
+          732
+        ],
+        [
+          50.52,
+          1,
+          581,
+          1051
+        ]
+      ],
+      "undo_last_and_retrack_gap_reproduced": true,
+      "restored_last_and_retracked": true,
+      "frames": 481,
+      "last_frame_checked": true,
+      "gaps_reported_after_edits": false
+    }
+  },
+  "screenshots_sha256_local": {
+    "ash-start": "8c5d3209a46e22a5e9eb55f8fd4116798c2d251b56156de9891b41e848e6bbf1",
+    "ash-gap": "6f84f30bbf3eaf23527de103c3378604eaa3cb842991b496c87e61031b9e963f",
+    "ash-rerun": "68a2fe6c2c7c6bd80f3ffbc477694bcad0b3edfb22742f17afb6d3ccb52f3625",
+    "ash-next": "4cc0abd42b9510927139a18c66960c0a8520d204ca2303adb6cf23ddcc8d5c3c",
+    "pine-start": "8acd5a7ee8f055d9caa5aa8e495318176f3ad9dc02fc3eb16f26171f0ea3a0a3",
+    "pine-track": "d5432292c1e942425c3b55f162241bfa63ac6731f7a4f2fa0445b2c428fce5e6",
+    "pine-play": "b387fd26f16339836f390ba50f1f2a65701e04218245488cf15730ce10feb9cc",
+    "pine-edit": "9103409a027da40c8c77f2781679d12220170303193cbe59c5f9779495852ad1",
+    "pine-rerun": "89714d1f929406a5bbd4b497e159a9c257b3bc3ff7dc7bf7d0c5283115b1d033",
+    "pine-last": "23de0e8c98d2e86fc28c92f53b6673b0d869b0efbc87bc6c2db75338925c37ee",
+    "oak-first": "775d7aa95a10e4951ab27ebc68c2531af91eb14f7080a79b341c003d6e5876b6",
+    "oak-track": "8d4ea1766207b93542a9fecf85272d84d967b82cd267f18b0d0c1335fda1d321",
+    "oak-gap": "b69ad93deadb4f80a86a93e6c8f5321efc5a4353ce7fa4557d3a1e11275f799f",
+    "oak-rerun": "ca039d673b61d01b9c723914e72eb8d6b01b6747e80426c97a44f3842390deb5",
+    "oak-next": "5ca757884d3d22ac05bbc1c2e03d0e4ebc4feb1b23796dc3c46d8ae541cd13df",
+    "oak-next2": "6085b5dcd32e3ff1c0e9f233429071e0112769a0bdf9667806e8270673417f39",
+    "oak-next3": "eea9103a8d8740c9d39171b17c8916fb39c65588f35fabf8a4e78616740c3fdc",
+    "oak-next4": "ca63ef381137f232f40f7a080b5a30e3d6b706b8260fd34831bea1a8ed654a97",
+    "oak-next5": "02b561968bc56d1bf4b020fcec82f86cb233b0052f408005c801d4d94b2b9c3d",
+    "oak-undo-result": "b0d5f7b994f8ccafccd1ee49cf0ad46a03c3cde44ce346bae594d5ca3d48513f",
+    "oak-last": "33a8983708f08bf0836757666572bb453e4ba26e93bef8b5041815e44a5c3235"
+  },
+  "limitations": [
+    "Functional check, not independent coordinate accuracy validation",
+    "No calibration, beta or sensor comparison",
+    "User acceptance pending",
+    "Results only retained in current clip session"
+  ],
+  "production_changed": false
+}

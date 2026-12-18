@@ -138,31 +138,98 @@ class VideoFrames(val folder: File) {
             } finally { decoder.release() }
         } finally { source.release() }
         check(times.size>=2) { "short" }
+        refine()
         return mapOf("folder" to folder.path, "times" to times, "width" to width,
             "height" to height, "trees" to trees, "modelError" to modelError)
     }
 
-    fun track(edits: Map<*,*>, progress: (Int)->Unit): List<List<List<Double>?>> {
-        val trackers=List(4) { SwayTracker(width,height) }
+    private fun readGray(index:Int):IntArray {
+        val bitmap=android.graphics.BitmapFactory.decodeFile(File(folder,"$index.jpg").path)
+            ?: error("cache")
         val gray=IntArray(width*height)
-        return times.indices.map { index ->
-            progress(100*index/times.size)
-            val bitmap=android.graphics.BitmapFactory.decodeFile(File(folder,"$index.jpg").path)
-                ?: error("cache")
-            try {
-                check(bitmap.width==width && bitmap.height==height)
-                bitmap.getPixels(gray,0,width,0,0,width,height)
-            } finally { bitmap.recycle() }
-            for (i in gray.indices) {
-                val c=gray[i]
-                gray[i]=((c shr 16 and 255)*77+(c shr 8 and 255)*150+(c and 255)*29) shr 8
-            }
-            val row=edits[index.toString()] as? Map<*,*>
-            trackers.mapIndexed { id,tracker ->
-                val xy=row?.get(id.toString()) as? List<*>
-                val point=xy?.let { SwayPoint((it[0] as Number).toDouble(),(it[1] as Number).toDouble()) }
-                tracker.next(gray,point)?.values()
-            }
+        try {
+            check(bitmap.width==width && bitmap.height==height)
+            bitmap.getPixels(gray,0,width,0,0,width,height)
+        } finally { bitmap.recycle() }
+        for (i in gray.indices) {
+            val c=gray[i]
+            gray[i]=((c shr 16 and 255)*77+(c shr 8 and 255)*150+(c and 255)*29) shr 8
         }
+        return gray
+    }
+
+    private fun region(tree:Map<String,Any>): (Int,Int)->Boolean {
+        val png=tree["mask"] as ByteArray
+        val b=android.graphics.BitmapFactory.decodeByteArray(png,0,png.size)
+        val w=b.width
+        val h=b.height
+        val pixels=IntArray(w*h)
+        b.getPixels(pixels,0,w,0,0,w,h)
+        b.recycle()
+        return { x,y -> pixels[(y*h/height)*w+x*w/width] ushr 24 != 0 }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun refine() {
+        if(trees.isEmpty()) return
+        val sample=listOf(0,min(2,times.lastIndex),min(6,times.lastIndex)).distinct().map(::readGray)
+        trees=trees.map { t ->
+            val old=t["points"] as List<List<Double>>
+            t+mapOf("original" to old,"points" to stableLandmarks(sample,width,height,old,region(t)))
+        }
+    }
+
+    fun track(edits: Map<*,*>, progress: (Int)->Unit): Map<String,Any> {
+        val trackers=List(4) { AdaptiveTrack(width,height) }
+        val compare=edits["compare"]==true
+        val legacy=List(4){ SwayTracker(width,height) }
+        val control=List(4){ AdaptiveTrack(width,height) }
+        val tree=trees.getOrNull(edits["tree"] as? Int ?: -1)
+        val mask=tree?.let(::region)
+        val original=edits["original"] as? List<*>
+        val camera=mutableListOf<List<Double>?>()
+        var background:BackgroundMotion?=null
+        val counts=IntArray(2)
+        val firstLoss=IntArray(2){-1}
+        fun point(raw:Any?):SwayPoint? {
+            val xy=raw as? List<*> ?: return null
+            return SwayPoint((xy[0] as Number).toDouble(),(xy[1] as Number).toDouble())
+        }
+        val rows=times.indices.map { index ->
+            progress(100*index/times.size)
+            val originalGray=readGray(index)
+            val gray=motionLuma(originalGray,width,height)
+            val row=edits[index.toString()] as? Map<*,*>
+            val anchors=List(4) { point(row?.get(it.toString())) }
+            if(index==0) {
+                val seeds=anchors.filterNotNull()
+                require(seeds.size==4)
+                val center=seeds.map{it.x}.average()
+                background=BackgroundMotion(width,height,gray) { x,y ->
+                    val u=x.toDouble()/width
+                    val v=y.toDouble()/height
+                    (mask?.invoke(x,y) ?: (abs(u-center)<.17)) ||
+                        seeds.any { hypot(it.x-u,it.y-v)<.10 }
+                }
+            }
+            val shift=if(index==0) CameraShift(0.0,0.0,0) else background!!.measure(gray)
+            camera.add(shift?.let{listOf(it.x,it.y,it.support.toDouble())})
+            if(compare) {
+                var oldOk=true
+                var sameOk=true
+                for(id in 0..3) {
+                    val seed=if(index==0) point(original?.get(id)) ?: anchors[id] else null
+                    if(legacy[id].next(originalGray,seed)==null) oldOk=false
+                    if(control[id].next(gray,seed,shift)==null) sameOk=false
+                }
+                listOf(oldOk,sameOk).forEachIndexed { k,ok ->
+                    if(ok) counts[k]++ else if(firstLoss[k]<0) firstLoss[k]=index
+                }
+            }
+            trackers.mapIndexed { id,tracker -> tracker.next(gray,anchors[id],shift)?.values() }
+        }
+        return mapOf("rows" to rows,"camera" to camera,
+            "recoveries" to trackers.map{it.recoveries},
+            "comparison" to if(compare) counts.toList()+firstLoss.toList() else emptyList<Int>())
     }
 }

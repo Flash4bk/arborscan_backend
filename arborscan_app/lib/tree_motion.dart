@@ -1,3 +1,4 @@
+import 'motion_result.dart';
 import 'package:flutter/services.dart';
 
 const motionLabels = [
@@ -12,9 +13,11 @@ Offset _point(List xy) =>
 
 class MotionTree {
   MotionTree(Map data)
-      : mask = data['mask'] as Uint8List,
+      : original = data['original'] as List?,
+        mask = data['mask'] as Uint8List,
         points =
             (data['points'] as List).map((p) => _point(p as List)).toList();
+  final List? original;
   final Uint8List mask;
   final List<Offset> points;
 }
@@ -107,7 +110,26 @@ class MotionClip {
     return result;
   }
 
-  void accept(List result) {
+  List<Offset?> camera = [];
+  List<int> recoveries = [], comparison = [];
+  MotionResult result(String name) => MotionResult(name, width, height, times,
+      tracks!, camera, recoveries, comparison, anchors, DateTime.now());
+
+  void accept(dynamic data) {
+    final meta = data is Map ? data : {'rows': data};
+    final result = meta['rows'] as List;
+    final shifts = (meta['camera'] as List?)
+            ?.map((e) => e == null ? null : _point(e as List))
+            .toList() ??
+        List<Offset?>.filled(times.length, null);
+    final found = (meta['recoveries'] as List?)?.cast<int>() ?? [0, 0, 0, 0];
+    final stats = (meta['comparison'] as List?)?.cast<int>() ?? <int>[];
+    if (shifts.length != times.length ||
+        found.length != 4 ||
+        stats.isNotEmpty && stats.length != 4) {
+      throw const FormatException();
+    }
+
     if (result.length != times.length) throw const FormatException();
     final rows = result.map((r) {
       if (r is! List || r.length != 4) throw const FormatException();
@@ -120,7 +142,11 @@ class MotionClip {
         return pt;
       }).toList();
     }).toList();
+    if (rows.first.contains(null)) throw const FormatException();
     tracks = rows;
+    camera = shifts;
+    recoveries = found;
+    comparison = stats;
   }
 
   // Only surface the start of each gap, not every frame after a loss.
@@ -141,7 +167,8 @@ class MotionClip {
     final i = nextGap;
     if (i != null) {
       frame = i;
-      selected = tracks![i].indexOf(null);
+      selected = List.generate(4, (j) => j).firstWhere(
+          (j) => tracks![i][j] == null && tracks![i - 1][j] != null);
     }
   }
 }
@@ -149,8 +176,14 @@ class MotionClip {
 class MotionService {
   static const channel = MethodChannel('arborscan/tree_motion');
   Future<Map?> choose() => channel.invokeMapMethod('choose');
-  Future<List?> track(MotionClip clip) =>
-      channel.invokeListMethod('track', clip.anchors);
+  Future<dynamic> track(MotionClip clip, {bool compare = false}) =>
+      channel.invokeMethod('track', <String, dynamic>{
+        ...clip.anchors,
+        'tree': clip.tree,
+        'compare': compare,
+        if (clip.tree >= 0 && !clip._manual.containsKey(0))
+          'original': clip.trees[clip.tree].original
+      });
   Future<void> cancel() => channel.invokeMethod('cancel');
   Future<void> clear() => channel.invokeMethod('clear');
 }

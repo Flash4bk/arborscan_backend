@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
 import 'tree_motion.dart';
+import 'motion_charts.dart';
 
 const _mint = Color(0xff84f5bb);
 const _gold = Color(0xffffcc66);
@@ -25,6 +26,7 @@ class _TreeMotionTabState extends State<TreeMotionTab>
   MotionClip? _clip;
   String? _busy, _error;
   int _progress = 0;
+  bool _compare = false;
   bool _mask = true;
   bool _trail = true;
   bool _edit = false;
@@ -156,7 +158,8 @@ class _TreeMotionTabState extends State<TreeMotionTab>
   }
 
   Future<void> _track(MotionClip c) => _run('Отслеживание точек', () async {
-        final data = await _service.track(c);
+        final data =
+            await _service.track(c, compare: _compare && c.anchors.length == 1);
         if (data == null || !mounted) return;
         c.accept(data);
         _dirty = false;
@@ -174,7 +177,7 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                 title: Text(
                     newTree == null ? 'Закрыть видео?' : 'Сменить дерево?'),
                 content: const Text(
-                    'Точки и траектории этой сессии будут удалены. Исходная запись сохранится.'),
+                    'Несохранённые правки и траектории этой сессии будут потеряны. Сохранённые анализы и видео останутся.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
@@ -254,7 +257,7 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                               style: theme.textTheme.titleLarge),
                           const SizedBox(height: 10),
                           const Text(
-                              'Выберите запись до 3 минут. ArborScan выделит дерево на первом кадре и предложит четыре точки для отслеживания.'),
+                              'Выберите запись до 3 минут. ArborScan попробует найти дерево и устойчивые развилки. Если дерево не найдено, укажите четыре точки вручную.'),
                           const SizedBox(height: 20),
                           SizedBox(
                               width: double.infinity,
@@ -265,13 +268,25 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                                   label: const Text('Выбрать видео'))),
                         ]))),
             const SizedBox(height: 20),
+            OutlinedButton.icon(
+                onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const MotionHistory())),
+                icon: const Icon(Icons.history),
+                label: const Text('Сохранённые видеоанализы')),
+            CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _compare,
+                onChanged: (v) => setState(() => _compare = v ?? false),
+                title: const Text('Сравнить с версией 39'),
+                subtitle: const Text(
+                    'Запустить оба алгоритма до ручных правок. Потребуется больше времени.')),
             Text('Как снять дерево', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             const Text(
                 'Закрепите камеру. Оставьте в кадре весь ствол и крону одного дерева. Снимайте без приближения и поворотов. Рекомендуется MP4 (H.264).'),
             const SizedBox(height: 16),
             const Text(
-                'Обработка идёт на устройстве. Видео не отправляется на сервер. Кадры и правки доступны в текущей сессии.'),
+                'Обработка идёт на устройстве. Видео не отправляется на сервер. Чтобы оставить графики и точки на телефоне, откройте «Графики и сохранение» после расчёта.'),
             const SizedBox(height: 12),
             const Text(
                 'Экспериментальная функция. Движение камеры влияет на результат. Коэффициент β и устойчивость дерева здесь не определяются.'),
@@ -364,6 +379,16 @@ class _TreeMotionTabState extends State<TreeMotionTab>
             onPressed: i < last ? () => _seek(i + 1) : null,
             icon: const Icon(Icons.skip_next_rounded)),
       ]),
+      if (tracked && !_dirty)
+        FilledButton.icon(
+            icon: const Icon(Icons.show_chart),
+            label: const Text('Графики и сохранение'),
+            onPressed: () {
+              setState(_stop);
+              final result = c.result('Дерево · ${_time(c.times.last)}');
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => MotionCharts(result)));
+            }),
       if (i == 0 && c.trees.isEmpty && !ready)
         Text(c.modelError
             ? 'Модель недоступна. Расставьте точки вручную.'
@@ -463,6 +488,9 @@ class _TreeMotionTabState extends State<TreeMotionTab>
               label:
                   Text(tracked ? 'Пересчитать траектории' : 'Отследить точки')),
       ],
+      if (tracked && !_dirty)
+        Text(
+            'Автовосстановлений — ${c.recoveries.reduce((a, b) => a + b)}. Проверьте, остались ли точки на тех же ветвях.'),
       const SizedBox(height: 12),
       Text(
           'Кадр ${i + 1} из ${last + 1} · до 8 кадров/с · ${c.width} × ${c.height}',

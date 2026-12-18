@@ -1,0 +1,136 @@
+{
+  "date": "2026-12-18",
+  "device": "Galaxy S24 Ultra SM-S928B",
+  "android": 17,
+  "installed_sha256": "28ac005bcbd1ade81725681c0602ccbb1747a61526466406198f5cc2a9d85c53",
+  "install": "adb install -r, signed v39 followed by v40 candidates, no data clearing. Checked installed base.apk with sha256sum.",
+  "source_39": "eae6934bee8c2a4496a8ddb57814e170151c337dc4836c21eb413981720ee73e",
+  "verified_video_sha256": {
+    "01-Ash.webm": "08217971dfa58355fc8fbe1177eee11fc6ecc9d52fbe7510161ef2e6a84f8394",
+    "02-Pines.mp4": "c453f5218dca8339f2ea300a6931262c369f74ba240b3cc2d98cc8a3e5988612",
+    "03-Oak.mp4": "1b8af4a3223fc73faf129bf4a643437fabd402db05ffdf978f75f0c32c555280"
+  },
+  "method": "Original SwayTracker from de346cd, new tracker with the same seeds and new tracker with refined seeds run on the same decoded frames. Manual taps as in ../as10-video39/s24-39.json for pine and oak. No corrections after the start. Counts require all four tracked features. No external position reference.",
+  "checks": {
+    "flutter": 373,
+    "focused_flutter": 6,
+    "analyzed_dart_files": 5,
+    "junit": 8,
+    "synthetic_translation_plus_branch_36_frames_rmse_px": [
+      2.4483722627958535,
+      0.014475726369558167
+    ],
+    "16k_remaining": [
+      "lib/arm64-v8a/libfilament-jni.so",
+      "lib/arm64-v8a/libfilament-utils-jni.so",
+      "lib/arm64-v8a/libgltfio-jni.so",
+      "lib/arm64-v8a/libtensorflowlite_jni.so",
+      "lib/x86_64/libfilament-jni.so",
+      "lib/x86_64/libfilament-utils-jni.so",
+      "lib/x86_64/libgltfio-jni.so",
+      "lib/x86_64/libtensorflowlite_jni.so"
+    ]
+  },
+  "production_changed": false,
+  "acceptance": "pending",
+  "archive": "После полного перезапуска приложения на S24 заново открылись 01-Ash-40, 02-Pines-40 и 03-Oak-40. Число кадров со всеми метками и результаты сравнения сохранились.",
+  "clips": [
+    {
+      "name": "Ясень",
+      "frames": 162,
+      "v39": 3,
+      "same": 162,
+      "v40": 162,
+      "automatic_start": true,
+      "camera": 22,
+      "recoveries": 0,
+      "manual_edits_after_start": 0,
+      "comment": "Маска и точки предложены автоматически. У алгоритма 39 верхняя метка пропала на 0,40 с. Версия 40 прошла весь ролик и на прежних, и на уточнённых точках. Отдельный вклад выбора развилок здесь измерить не удалось. На графике без поправки виден общий сдвиг всех четырёх меток.",
+      "credit": "<a href=\"https://commons.wikimedia.org/wiki/File:Ash_Tree-1011721,_Dingle_Peninsula,_Co._Kerry,_Ireland.webm\">Maoileann, Дингл, Ирландия, 2025</a>. Кадры с разметкой ArborScan · <a href=\"https://creativecommons.org/licenses/by-sa/4.0/\">CC BY-SA 4.0</a>.",
+      "screens": [
+        [
+          "ash-start",
+          "Автоматические ориентиры"
+        ],
+        [
+          "ash-info",
+          "Кадры с четырьмя точками"
+        ],
+        [
+          "ash-plot",
+          "Смещение по X без поправки, пиксели"
+        ]
+      ]
+    },
+    {
+      "name": "Сосна",
+      "frames": 241,
+      "v39": 241,
+      "same": 241,
+      "v40": 241,
+      "automatic_start": false,
+      "camera": 240,
+      "recoveries": 0,
+      "manual_edits_after_start": 0,
+      "comment": "В лесу сосна выбрана вручную. У обоих алгоритмов полное покрытие. Поправка камеры доступна на протяжении всей записи. Изменения меньше пикселя требуют независимой проверки.",
+      "credit": "<a href=\"https://doi.org/10.5281/zenodo.7988227\">Manitou, 2023 · J. Ammatelli, S. Bush, H. Barnard, J. Lundquist</a>. Кадры с разметкой ArborScan · <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>.",
+      "screens": [
+        [
+          "pine-track",
+          "Точки заданы вручную"
+        ],
+        [
+          "pine-info",
+          "Кадры с четырьмя точками"
+        ],
+        [
+          "pine-plot",
+          "Смещение по X с поправкой, пиксели"
+        ]
+      ]
+    },
+    {
+      "name": "Красный дуб",
+      "frames": 481,
+      "v39": 227,
+      "same": 481,
+      "v40": 481,
+      "automatic_start": false,
+      "camera": 81,
+      "recoveries": 0,
+      "manual_edits_after_start": 0,
+      "comment": "Стартовые точки поставлены вручную на видимой части дерева. Первая потеря в версии 39 произошла на 28,39 с. Ранее для полной траектории потребовалось пять исправлений. В версии 40 последующих исправлений не было.",
+      "credit": "<a href=\"https://doi.org/10.5281/zenodo.7988211\">Trout Lake, 2023 · J. Ammatelli, D. Ciruzzi, S. Loheide II, J. Lundquist</a>. Кадры с разметкой ArborScan · <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>.",
+      "screens": [
+        [
+          "oak-track",
+          "Точки заданы вручную"
+        ],
+        [
+          "oak-info",
+          "Кадры с четырьмя точками"
+        ],
+        [
+          "oak-plot",
+          "Смещение по X без поправки, пиксели"
+        ]
+      ]
+    }
+  ],
+  "limitations": [
+    "Automatic reacquisition was exercised on synthetic occlusion only. No detected gaps in the final device runs.",
+    "No independent accuracy or beta estimate. Stable-background checks can include moving foliage. Camera model is translation only.",
+    "16 KiB ELF alignment limits remain unchanged on four existing libraries."
+  ],
+  "screens_sha256": {
+    "ash-start": "611d4cca0435dc0e925ba91a27510557b8be0086446ccf01db6ed3d8195cd90f",
+    "ash-info": "b59a1a7b32bb207cbc180d455496ad8eb0ee155e6e43b2ca12f0f371ced466ba",
+    "ash-plot": "f66c0332813d1b82279632b3d0ddab9b90fb609679b9de81feaa11ba80553a7c",
+    "pine-track": "ff7d80aff078910e94ef7a75b028e8cac533a3cf5d9be9d6839e68d453961537",
+    "pine-info": "20ba900dc41f1af449464fdb67dd20684204a0c0376da29087a56aef5acce963",
+    "pine-plot": "06ade2188b484df37808a61e692a4740618440c88fc6790a062e53267615a34c",
+    "oak-track": "657ccda1aacc727b1f9190a53d1920a2baad8516b5ed8199a78c000acb2763bc",
+    "oak-info": "8e406bf7b3af1e37a44809bd4546dd65f4dedc7b76fd094ece9200e06bac958e",
+    "oak-plot": "496480b9ce33c5a608bc9a2eb501fdf8e99066bbbd4908a8fa43d11d7b794abd"
+  }
+}
