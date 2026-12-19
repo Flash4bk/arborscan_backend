@@ -36,11 +36,22 @@ void main() {
         messenger.setMockMethodCallHandler(availability, null);
         messenger.setMockMethodCallHandler(ar, null);
       });
+      // A file read and hashing run on the real event loop, not the
+      // widget-test clock. Wait for the actual UI transition with a deadline.
+      Future<void> waitForUi(Finder target) async {
+        for (var i = 0; i < 150; i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 30));
+          if (target.evaluate().isNotEmpty) return;
+        }
+        expect(target, findsOneWidget);
+      }
+
       await tester.pumpWidget(
           MaterialApp(theme: AppTheme.light(), home: const ArborScanPage()));
       await tester.runAsync(() => tester.tap(find.text('Галерея')));
-      await tester.runAsync(
-          () async => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await waitForUi(find.byTooltip('Начать заново'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Начать заново'), findsOneWidget);
       final selected = tester.widget<Image>(find.byType(Image).first).image;
@@ -50,8 +61,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('open-ar')));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
       });
+      await waitForUi(find.text('Связать AR с выбранным фото'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Связать AR с выбранным фото'), findsOneWidget);

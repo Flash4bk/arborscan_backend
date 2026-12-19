@@ -542,7 +542,7 @@ _Candidate _evaluate(StandingTreeModel model, StandingObservations obs,
       measured.add(obs.values[i][j]);
     }
   }
-  final trainFrames = (t.length * .70).floor(),
+  final trainFrames = standingTrainFrames(t.length),
       trainRows = trainFrames * shapes.length;
   final rhs = List.filled(count, 0.0), normal = _matrix(count, count);
   for (var i = 0; i < trainRows; i++) {
@@ -577,7 +577,60 @@ _Candidate _evaluate(StandingTreeModel model, StandingObservations obs,
   return _Candidate(beta, fit, test, initial, predictions, trainFrames);
 }
 
+int standingTrainFrames(int frames) => (frames * .70).floor();
+
 class StandingFitResult {
+  /// Read the stored fit, including rejected candidates, without re-running
+  /// today's optimizer or replacing the original validation trajectory.
+  factory StandingFitResult.fromJson(Map data, StandingFitInput input) {
+    double finite(Object? v) {
+      if (v is! num || !v.isFinite) throw const FormatException();
+      return v.toDouble();
+    }
+
+    double? optional(String key) =>
+        data[key] == null ? null : finite(data[key]);
+    List<double> numbers(Object? v) => (v as List).map(finite).toList();
+    final initial = numbers(data['initial_generalized_q_v']);
+    final predictions = (data['predictions_x_m'] as List).map(numbers).toList();
+    final frames = data['training_frames'] as int;
+    final obs = input.observations;
+    final profile = (data['search_profile'] as List)
+        .map((r) => <String, Object>{
+              for (final key in [
+                'beta_kg_s',
+                'train_rmse_m',
+                'validation_rmse_m'
+              ])
+                key: finite(r[key])
+            })
+        .toList();
+    final problems = List<String>.from(data['warnings'] as List);
+    final beta = optional('beta_kg_s'),
+        candidate = finite(data['best_candidate_kg_s']);
+    if (frames != standingTrainFrames(obs.times.length) ||
+        initial.length != input.parameters.powers.length * 2 ||
+        predictions.length != obs.times.length ||
+        predictions.any((r) => r.length != obs.points.length) ||
+        profile.isEmpty ||
+        candidate < 0 ||
+        candidate > input.betaMax ||
+        (beta != null && beta != candidate) ||
+        (beta == null) != problems.isNotEmpty) {
+      throw const FormatException('Повреждены результаты подбора.');
+    }
+    return StandingFitResult._(
+        beta: beta,
+        best: _Candidate(candidate, finite(data['train_rmse_m']),
+            finite(data['validation_rmse_m']), initial, predictions, frames),
+        lower: optional('noise_profile_lower_kg_s'),
+        upper: optional('noise_profile_upper_kg_s'),
+        problems: problems,
+        profile: profile,
+        integrationRmse: optional('integration_refinement_rmse_m'),
+        basisRmse: optional('basis_refinement_rmse_m'));
+  }
+
   StandingFitResult._(
       {required this.beta,
       required _Candidate best,

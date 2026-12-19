@@ -1,0 +1,60 @@
+{
+  "source": "synthetic MP4, 4 tracks measured by S24 in v44, reopened on S24 in v45",
+  "training_frames": 179,
+  "validation_frames": 78,
+  "grid_allowance_mm": 2.552428336118964,
+  "training_position_jitter_mm": [
+    1.0001258846065781,
+    1.1279170128064688,
+    1.0372835234018503,
+    1.1461133828915242
+  ],
+  "estimated_displacement_error_mm": 3.0235810199015885,
+  "observed_training_displacement_rmse_mm": 1.745053383819165,
+  "observed_holdout_displacement_rmse_mm": 1.5748407240611129,
+  "observed_displacement_rmse_mm": 1.6952008739670745,
+  "ArborScan_motion_1797714847395.json": {
+    "mode": "automatic",
+    "error_m": 0.003023581,
+    "beta_kg_s": 64.14257126721505,
+    "candidate_kg_s": 64.14257126721505,
+    "limits": [
+      57.26597457241447,
+      71.02588145669534
+    ],
+    "sha256": "05d8e32f59258e05d1bea75863e44d66bb6d2336fb1fb39e93fa4dd489151025"
+  },
+  "ArborScan_motion_1797714917686.json": {
+    "mode": "automatic",
+    "error_m": 0.003023581,
+    "beta_kg_s": 64.14257126721505,
+    "candidate_kg_s": 64.14257126721505,
+    "limits": [
+      57.26597457241447,
+      71.02588145669534
+    ],
+    "sha256": "05d8e32f59258e05d1bea75863e44d66bb6d2336fb1fb39e93fa4dd489151025"
+  },
+  "ArborScan_motion_1797715083065.json": {
+    "mode": "manual",
+    "error_m": 0.025,
+    "beta_kg_s": null,
+    "candidate_kg_s": 64.14257126721505,
+    "limits": [
+      7.656297816047752,
+      121.40394287494712
+    ],
+    "sha256": "e556c59bfcdaea19135aad309177cc74f26ae16e1a7b6fd4c10ae91aa2bcca11"
+  },
+  "ArborScan_motion_1797715588510.json": {
+    "mode": "automatic",
+    "error_m": 0.003023581,
+    "beta_kg_s": 64.14257126721505,
+    "candidate_kg_s": 64.14257126721505,
+    "limits": [
+      57.26597457241447,
+      71.02588145669534
+    ],
+    "sha256": "05d8e32f59258e05d1bea75863e44d66bb6d2336fb1fb39e93fa4dd489151025"
+  }
+}

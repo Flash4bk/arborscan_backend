@@ -11,7 +11,9 @@ import 'tree_motion.dart';
 import 'standing_beta_page.dart';
 
 class BetaMotionPage extends StatefulWidget {
-  const BetaMotionPage(this.result, {super.key, this.firstFrame});
+  const BetaMotionPage(this.result,
+      {super.key, this.firstFrame, this.openFit = false});
+  final bool openFit;
   final MotionResult result;
   final File? firstFrame;
 
@@ -318,8 +320,12 @@ class _BetaMotionPageState extends State<BetaMotionPage> {
     try {
       if (type == 'archive') {
         final name = r.name.endsWith(' · β') ? r.name : '${r.name} · β';
-        await MotionArchive().save(MotionResult.fromJson(
-            {...r.toJson(), 'name': name, 'beta_setup': setup}));
+        await MotionArchive().save(MotionResult.fromJson({
+          ...r.toJson(),
+          'name': name,
+          'beta_setup': setup,
+          'standing_fit': null
+        }));
         if (mounted) {
           setState(() => message =
               'Параметры и исходные траектории сохранены отдельной записью.');
@@ -473,7 +479,8 @@ class _BetaMotionPageState extends State<BetaMotionPage> {
               : () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => StandingBetaPage(m, bundle!))),
+                      builder: (_) =>
+                          StandingBetaPage(m, bundle!, setup: setup))),
           icon: const Icon(Icons.analytics_outlined),
           label: const Text('Модель дерева и подбор β')),
       FilledButton.icon(
@@ -495,6 +502,13 @@ class _BetaMotionPageState extends State<BetaMotionPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.openFit &&
+        metric != null &&
+        bundle != null &&
+        r.standingFit != null) {
+      return StandingBetaPage(metric!, bundle!,
+          setup: setup, snapshot: r.standingFit);
+    }
     final hasFrame = widget.firstFrame?.existsSync() ?? false;
     double? distance;
     if (first != null && second != null) {

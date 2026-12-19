@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'motion_result.dart';
+import 'tracking_error.dart';
 import 'tree_motion.dart';
 import 'motion_science_page.dart';
 import 'beta_motion_page.dart';
@@ -29,6 +30,7 @@ class _MotionChartsState extends State<MotionCharts> {
   bool saving = false;
   bool done = false;
   final visible = <int>{0, 1, 2, 3};
+  final errors = <(bool, bool), List<double?>>{};
 
   Future<void> save() async {
     final r = widget.data;
@@ -76,6 +78,12 @@ class _MotionChartsState extends State<MotionCharts> {
   @override
   Widget build(BuildContext context) {
     final r = widget.data;
+    final noise = errors.putIfAbsent(
+        (stable, vertical),
+        () => List.generate(
+            4,
+            (id) => previewTrackingPixels(r, id,
+                stable: stable, vertical: vertical)));
     final theme = Theme.of(context);
     final colors = theme.brightness == Brightness.dark
         ? const [
@@ -124,6 +132,14 @@ class _MotionChartsState extends State<MotionCharts> {
                 const Text(
                     'Показана непрерывность отслеживания. Точность координат не проверена.'),
               ],
+              if (r.standingFit != null)
+                FilledButton.icon(
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => BetaMotionPage(r, openFit: true))),
+                    icon: const Icon(Icons.history),
+                    label: const Text('Открыть сохранённый расчёт β')),
               FilledButton.icon(
                   onPressed: () => Navigator.push(
                       context,
@@ -159,6 +175,20 @@ class _MotionChartsState extends State<MotionCharts> {
                   onChanged: r.reliable == 0
                       ? null
                       : (v) => setState(() => stable = v)),
+              ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title:
+                      Text('Погрешность отслеживания ${vertical ? "Y" : "X"}'),
+                  subtitle: Text(noise.every((v) => v == null)
+                      ? 'Нет непрерывной записи для оценки'
+                      : 'По точкам, пикс.  ${noise.map((v) => v?.toStringAsFixed(2) ?? "—").join("  ·  ")}'),
+                  children: [
+                    for (var j = 0; j < 4; j++)
+                      Text(
+                          '${j + 1} · ${motionLabels[j]} · ${noise[j]?.toStringAsFixed(2) ?? "—"} пикс.'),
+                    const Text(
+                        'Оценка по первым 70 % самого длинного непрерывного участка каждой точки. Нужны 8 секунд и 32 кадра. Быстрое движение влияет на оценку, а плавное смещение метки может остаться незамеченным. Для β берётся общий участок с ветром.')
+                  ]),
               Text('Пиксели · ${_sec(r.times[frame])} с · кадр ${frame + 1}',
                   style: theme.textTheme.bodySmall),
               const SizedBox(height: 8),

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:arborscan_app/beta_motion.dart';
+import 'package:arborscan_app/beta_motion_page.dart';
+import 'package:arborscan_app/tracking_error.dart';
 import 'package:arborscan_app/motion_result.dart';
 import 'package:arborscan_app/standing_tree_model.dart';
 import 'package:flutter/material.dart';
@@ -293,6 +295,89 @@ void main() {
     expect(() => StandingTreeModel(p), throwsFormatException);
   });
 
+  test(
+      'tracking noise uses real timestamps and leaves validation data untouched',
+      () {
+    final times =
+        List.generate(161, (i) => i / 8 + .004 * math.sin(i.toDouble()));
+    final rows = [
+      for (final t in times) [t * .1, .003 * t * t * t]
+    ];
+    final obs = StandingObservations(times, [3, 8], [1, 2], rows);
+    TrackingError measure({bool moving = false}) =>
+        estimateTrackingError(obs, .006, correctedCamera: moving);
+    final clean = measure();
+    expect(clean.worst, lessThan(1e-10));
+    expect(clean.meters, closeTo(.006 / math.sqrt(6), 1e-10));
+    expect(measure(moving: true).meters, greaterThan(clean.meters));
+    for (var i = clean.trainFrames; i < rows.length; i++) {
+      rows[i][1] += 40 * i;
+    }
+    expect(measure().meters, clean.meters);
+    for (var i = 1; i < clean.trainFrames; i++) {
+      rows[i][1] += i.isEven ? .01 : -.01;
+    }
+    expect(measure().jitter[1], greaterThan(.01));
+    expect(measure().jitter.first, lessThan(1e-10));
+    expect(measure().meters, greaterThan(clean.meters));
+    times[4] = times[3];
+    expect(() => measure(), throwsFormatException);
+  });
+
+  test('known white noise on four points is measured on its original scale',
+      () {
+    final rng = math.Random(97);
+    final t = List.generate(1201, (i) => i / 8.0);
+    final x = [
+      for (final time in t)
+        [
+          for (var k = 1; k <= 4; k++)
+            .02 * math.sin(time) +
+                .001 * k * math.sqrt(12) * (rng.nextDouble() - .5)
+        ]
+    ];
+    final e = estimateTrackingError(
+        StandingObservations(t, [1, 2, 3, 4], [1, 2, 3, 4], x), .001,
+        correctedCamera: false);
+    for (var i = 0; i < 4; i++) {
+      expect(e.jitter[i], closeTo((i + 1) * .001, .00045));
+    }
+    expect(e.meters, closeTo(.004 * math.sqrt(2), .00065));
+  });
+
+  test('tracking preview avoids manual edits, camera gaps and lost points', () {
+    final r = MotionResult(
+        'test',
+        640,
+        480,
+        List.generate(81, (i) => i * 125000),
+        List.generate(
+            81,
+            (i) => [
+                  const Offset(.5, .2),
+                  i == 40 ? null : const Offset(.5, .4),
+                  Offset(.4 + i % 2 * .01, .6),
+                  const Offset(.5, .8)
+                ]),
+        List.generate(81, (i) => i == 40 ? null : Offset.zero),
+        [0, 0, 0, 0],
+        [],
+        {
+          '40': {
+            '0': [.5, .2]
+          }
+        },
+        DateTime(2026));
+    double? preview(int id, {bool stable = false, bool vertical = false}) =>
+        previewTrackingPixels(r, id, stable: stable, vertical: vertical);
+    expect(preview(0), isNull);
+    expect(preview(1), isNull);
+    expect(preview(2, stable: true), isNull);
+    expect(preview(2), greaterThan(1));
+    expect(preview(2, vertical: true), closeTo(1 / math.sqrt(6), 1e-10));
+    expect(preview(3), isNotNull);
+  });
+
   testWidgets(
       'prepared observations open a fit page and produce a conditional result',
       (tester) async {
@@ -342,8 +427,37 @@ void main() {
               }
           ]
         });
-    await tester
-        .pumpWidget(MaterialApp(home: StandingBetaPage(metric, bundle)));
+    final archive = _MemoryArchive();
+    final setup = <String, dynamic>{
+      'fields': {
+        'length': '16',
+        'pixels': '800',
+        'height': '12',
+        'base': '28',
+        'tip': '28',
+        'density': '700',
+        'originHeight': '2',
+        'crownMass': '150',
+        'elastic': '5',
+        'referenceSource': 'synthetic',
+        'geometrySource': 'synthetic',
+        'densitySource': 'synthetic',
+        'extraSource': 'synthetic',
+        'windSource': 'synthetic'
+      },
+      'sections': [],
+      'plane': true,
+      'camera': 'fixedCamera',
+      'wind_aligned': true,
+      'wind_csv': [
+        'time_s,wind_x_m_s,wind_z_m_s',
+        for (var i = 0; i < wind.times.length; i++)
+          '${wind.times[i]},${wind.speeds[i]},0'
+      ].join('\n')
+    };
+    await tester.pumpWidget(MaterialApp(
+        home:
+            StandingBetaPage(metric, bundle, setup: setup, archive: archive)));
     final list = find.byType(Scrollable).first;
     Future<void> visible(Finder finder) async {
       if (finder.evaluate().isEmpty) {
@@ -377,6 +491,26 @@ void main() {
     await visible(check);
     await tester.tap(check);
     await tester.pumpAndSettle();
+    final errorField = find.byKey(const ValueKey('standing-error'));
+    await visible(errorField);
+    await tester.showKeyboard(errorField);
+    tester.testTextInput.enterText('0');
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.testTextInput.enterText('0.004');
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<EditableText>(find.descendant(
+                of: errorField, matching: find.byType(EditableText)))
+            .controller
+            .text,
+        '0.004');
+    final reset = find.text('Вернуть автоматическую оценку');
+    await visible(reset);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(find.text('Вернуть автоматическую оценку'), findsNothing);
     await field('error', '0.004');
     await field('betaMax', '250');
     final run = find.text('Автоматически подобрать β');
@@ -391,8 +525,34 @@ void main() {
     }
     await visible(find.text('Результат подбора'));
     expect(find.text('Результат подбора'), findsOneWidget);
+    final save = find.text('Сохранить расчёт в историю');
+    await visible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final stored = archive.record!;
+    final snapshot = stored.standingFit!;
+    expect(snapshot['position_error_m'], .004);
+    expect(snapshot['error_source'], 'manual');
+    expect(snapshot['form']['fields']['alpha'], '0.18');
+    expect(snapshot['fit']['predictions_x_m'], hasLength(193));
+    expect(snapshot['fit']['beta_kg_s'], closeTo(65, 1.5));
+    expect(stored.betaSetup!['wind_csv'], setup['wind_csv']);
+    await tester
+        .pumpWidget(MaterialApp(home: BetaMotionPage(stored, openFit: true)));
+    await tester.pumpAndSettle();
+    expect(find.text('Расчёт из истории'), findsOneWidget);
+    expect(find.text('Результат подбора'), findsOneWidget);
     await visible(find.text('Сохранить параметры и результат JSON'));
     expect(find.text('Сохранить параметры и результат JSON'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _MemoryArchive extends MotionArchive {
+  MotionResult? record;
+  @override
+  Future<File> save(MotionResult result) async {
+    record = MotionResult.fromJson(jsonDecode(jsonEncode(result.toJson())));
+    return File('mock.json');
+  }
 }

@@ -6,11 +6,16 @@ import 'package:flutter/material.dart';
 
 import 'beta_motion.dart';
 import 'motion_export.dart';
+import 'motion_result.dart';
+import 'tracking_error.dart';
 import 'standing_tree_model.dart';
 import 'tree_motion.dart';
 
 class StandingBetaPage extends StatefulWidget {
-  const StandingBetaPage(this.metric, this.observationBundle, {super.key});
+  const StandingBetaPage(this.metric, this.observationBundle,
+      {super.key, this.setup, this.snapshot, this.archive});
+  final Map<String, dynamic>? setup, snapshot;
+  final MotionArchive? archive;
   final MetricMotion metric;
   final Map<String, Object?> observationBundle;
   @override
@@ -33,6 +38,136 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
       RangeValues(metric.times.first, metric.times.last);
   StandingFitResult? result;
   StandingFitInput? used;
+  bool automatic = true, saved = false, viewing = false;
+  TrackingError? estimate;
+  String? estimateIssue, restoreIssue;
+  final errorController = TextEditingController();
+  String get originalName =>
+      widget.snapshot?['analysis_name'] as String? ?? metric.result.name;
+
+  @override
+  void dispose() {
+    errorController.dispose();
+    super.dispose();
+  }
+
+  void refreshEstimate() {
+    estimate = null;
+    estimateIssue = null;
+    try {
+      if (wind == null) throw const FormatException('Укажите ветер.');
+      final selected = ids.toList()..sort();
+      final obs = selectStandingObservations(
+          metric: metric,
+          ids: selected,
+          heights: List.filled(selected.length, 0.0),
+          wind: wind!,
+          start: interval.start,
+          end: interval.end);
+      if (obs.duration < .5 * (interval.end - interval.start)) {
+        throw const FormatException('Уточните интервал непрерывного движения.');
+      }
+      estimate = estimateTrackingError(obs, metric.scale.metersPerPixel,
+          correctedCamera:
+              metric.cameraReference == CameraReference.correctedTranslation);
+    } on FormatException catch (e) {
+      estimateIssue = e.message;
+    }
+    if (automatic) {
+      fields['error'] = estimate?.meters.toStringAsPrecision(7) ?? '';
+    }
+    errorController.text = fields['error'] ?? '';
+  }
+
+  Map<String, Object?> get form => {
+        'fields': Map<String, String>.of(fields),
+        'ids': ids.toList()..sort(),
+        'rigid': rigid,
+        'terms': bendingTerms,
+        'confirmed': confirmed,
+        'constant_confirmed': constantConfirmed,
+        'automatic': automatic,
+        'range_s': [interval.start, interval.end],
+      };
+
+  void restore(Map<String, dynamic> snapshot) {
+    final state = snapshot['form'] as Map;
+    final range = (state['range_s'] as List).cast<num>();
+    final points = List<int>.from(state['ids'] as List);
+    final terms = state['terms'] as int;
+    if (snapshot['schema'] != 'arborscan-standing-tree-beta-fit-v1' ||
+        snapshot['model'] != 'linear_planar_stem_ritz_v1' ||
+        range.length != 2 ||
+        range.first < 0 ||
+        range.last > metric.times.last ||
+        range.first >= range.last ||
+        ![2, 3].contains(terms) ||
+        points.any((i) => i < 0 || i >= 4)) {
+      throw const FormatException();
+    }
+    fields
+      ..clear()
+      ..addAll(Map<String, String>.from(state['fields'] as Map));
+    ids
+      ..clear()
+      ..addAll(points);
+    interval = RangeValues(range.first.toDouble(), range.last.toDouble());
+    rigid = state['rigid'] as bool;
+    bendingTerms = terms;
+    confirmed = state['confirmed'] == true;
+    constantConfirmed = state['constant_confirmed'] == true;
+    automatic = state['automatic'] == true;
+    refreshEstimate();
+    final input = makeInput();
+    if (jsonEncode(input.parameters.toJson()) !=
+            jsonEncode(snapshot['parameters']) ||
+        jsonEncode(input.observations.toJson()) !=
+            jsonEncode(snapshot['observation']) ||
+        jsonEncode(input.wind.toJson()) != jsonEncode(snapshot['wind']) ||
+        input.positionErrorM != snapshot['position_error_m'] ||
+        input.betaMax != snapshot['beta_search_max_kg_s']) {
+      throw const FormatException();
+    }
+    final fit = StandingFitResult.fromJson(snapshot['fit'] as Map, input);
+    result = fit;
+    used = input;
+    saved = viewing = true;
+  }
+
+  Future<void> saveFit() async {
+    if (busy || saved || result == null || widget.setup == null) return;
+    setState(() {
+      busy = true;
+      message = null;
+    });
+    try {
+      final now = DateTime.now();
+      final label = result!.beta == null
+          ? 'β не определён'
+          : 'β = ${f(result!.beta, 2)} кг/с';
+      final record = MotionResult.fromJson({
+        ...metric.result.toJson(),
+        'name': '${originalName.replaceFirst(RegExp(r' · β$'), '')} · $label',
+        'created': now.toIso8601String(),
+        'beta_setup': widget.setup,
+        'standing_fit': report(),
+      });
+      await (widget.archive ?? MotionArchive()).save(record);
+      if (mounted) {
+        setState(() {
+          saved = true;
+          message = 'Расчёт сохранён в видеоанализах.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => message =
+            'Не удалось сохранить расчёт. Проверьте свободное место и повторите.');
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -72,10 +207,19 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
     }
     if (fields['h2'] != null) fields['crownBottom'] = fields['h2']!;
     if (fields['h3'] != null) fields['crownTop'] = fields['h3']!;
-    fields['error'] = (2 * metric.scale.metersPerPixel).toStringAsPrecision(5);
+
     if (stem != null && crownMass != null) {
       fields['betaMax'] =
           math.max(100.0, 5 * (stem!.massKg + crownMass!)).toStringAsFixed(0);
+    }
+    refreshEstimate();
+    if (widget.snapshot != null) {
+      try {
+        restore(widget.snapshot!);
+      } catch (_) {
+        restoreIssue =
+            'Сохранённый расчёт повреждён или несовместим. Откройте подготовку данных для нового подбора.';
+      }
     }
   }
 
@@ -105,6 +249,7 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
   void edit(VoidCallback action) {
     setState(() {
       action();
+      saved = viewing = false;
       result = null;
       used = null;
       message = null;
@@ -125,59 +270,65 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
     return v;
   }
 
+  StandingFitInput makeInput() {
+    if (missing.isNotEmpty) {
+      throw const FormatException(
+          'Вернитесь к подготовке данных и заполните недостающие поля.');
+    }
+    if (!confirmed) {
+      throw const FormatException('Подтвердите высоты и условия наблюдения.');
+    }
+    if (wind!.isConstant && !constantConfirmed) {
+      throw const FormatException(
+          'Подтвердите, что постоянный ветер соответствует условиям опыта.');
+    }
+    if (rigid == null) {
+      throw const FormatException('Выберите тип закрепления корней.');
+    }
+    source('rootSource', 'источник или обоснование закрепления');
+    source(
+        'dampingSource', 'источник независимой оценки внутреннего затухания');
+    final p = StandingTreeParameters(
+        stem: stem!,
+        elasticPa: elasticPa!,
+        crownMassKg: crownMass!,
+        crownBottomM: number('crownBottom', 'Нижняя граница кроны', zero: true),
+        crownTopM: number('crownTop', 'Верхняя граница кроны'),
+        structuralDampingRate:
+            number('alpha', 'Коэффициент внутреннего затухания', zero: true),
+        rootStiffnessNmRad: rigid! ? null : number('rootK', 'Жёсткость корней'),
+        bendingTerms: bendingTerms);
+    final selected = ids.toList()..sort();
+    final heights = selected
+        .map((id) => number('h$id', 'Высота точки ${id + 1}', zero: true))
+        .toList();
+    final obs = selectStandingObservations(
+        metric: metric,
+        ids: selected,
+        heights: heights,
+        wind: wind!,
+        start: interval.start,
+        end: interval.end);
+    if (obs.duration < .5 * (interval.end - interval.start)) {
+      throw const FormatException(
+          'Непрерывный участок занимает меньше половины выбранного интервала.');
+    }
+    if (automatic && estimate == null) {
+      throw FormatException(estimateIssue ?? 'Нет оценки погрешности.');
+    }
+    return StandingFitInput(
+        parameters: p,
+        observations: obs,
+        wind: wind!,
+        betaMax: number('betaMax', 'Верхняя граница β'),
+        positionErrorM: number('error', 'Погрешность смещения'));
+  }
+
   Future<void> runFit() async {
     if (busy) return;
     try {
-      if (missing.isNotEmpty) {
-        throw const FormatException(
-            'Вернитесь к подготовке данных и заполните недостающие поля.');
-      }
-      if (!confirmed) {
-        throw const FormatException('Подтвердите высоты и условия наблюдения.');
-      }
-      if (wind!.isConstant && !constantConfirmed) {
-        throw const FormatException(
-            'Подтвердите, что постоянный ветер соответствует условиям опыта.');
-      }
-      if (rigid == null) {
-        throw const FormatException('Выберите тип закрепления корней.');
-      }
-      source('rootSource', 'источник или обоснование закрепления');
-      source(
-          'dampingSource', 'источник независимой оценки внутреннего затухания');
-      final p = StandingTreeParameters(
-          stem: stem!,
-          elasticPa: elasticPa!,
-          crownMassKg: crownMass!,
-          crownBottomM:
-              number('crownBottom', 'Нижняя граница кроны', zero: true),
-          crownTopM: number('crownTop', 'Верхняя граница кроны'),
-          structuralDampingRate:
-              number('alpha', 'Коэффициент внутреннего затухания', zero: true),
-          rootStiffnessNmRad:
-              rigid! ? null : number('rootK', 'Жёсткость корней'),
-          bendingTerms: bendingTerms);
-      final selected = ids.toList()..sort();
-      final heights = selected
-          .map((id) => number('h$id', 'Высота точки ${id + 1}', zero: true))
-          .toList();
-      final obs = selectStandingObservations(
-          metric: metric,
-          ids: selected,
-          heights: heights,
-          wind: wind!,
-          start: interval.start,
-          end: interval.end);
-      if (obs.duration < .5 * (interval.end - interval.start)) {
-        throw const FormatException(
-            'Непрерывный участок занимает меньше половины выбранного интервала.');
-      }
-      final input = StandingFitInput(
-          parameters: p,
-          observations: obs,
-          wind: wind!,
-          betaMax: number('betaMax', 'Верхняя граница β'),
-          positionErrorM: number('error', 'Погрешность смещения'));
+      final input = makeInput();
+      saved = viewing = false;
       setState(() {
         busy = true;
         message = null;
@@ -207,7 +358,12 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
     final fit = result!, input = used!;
     return {
       'schema': 'arborscan-standing-tree-beta-fit-v1',
-      'analysis_name': metric.result.name,
+      'analysis_name': originalName,
+      'form': form,
+      'tracking_error': estimate?.toJson(),
+      'error_source': automatic ? 'automatic' : 'manual',
+      'observation_created': widget.snapshot?['observation_created'] ??
+          metric.result.created.toIso8601String(),
       'model': 'linear_planar_stem_ritz_v1',
       'parameters': input.parameters.toJson(),
       'sources': {
@@ -276,13 +432,17 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
       padding: const EdgeInsets.only(bottom: 8),
       child: TextFormField(
         key: ValueKey('standing-$key'),
-        initialValue: fields[key] ?? '',
+        controller: key == 'error' ? errorController : null,
+        initialValue: key == 'error' ? null : fields[key] ?? '',
         enabled: !busy,
         keyboardType: text
             ? TextInputType.text
             : const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: label),
-        onChanged: (v) => edit(() => fields[key] = v),
+        onChanged: (v) => edit(() {
+          if (key == 'error') automatic = false;
+          fields[key] = v;
+        }),
       ));
   Widget title(String text) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
@@ -295,11 +455,19 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
     final theme = Theme.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       title('Результат подбора'),
+      if (saved) const Text('Сохранено в видеоанализах'),
       Text(
           fit.beta == null
               ? 'β не удалось надёжно определить'
               : 'β = ${f(fit.beta, 2)} кг/с',
           style: theme.textTheme.titleLarge),
+      Text(
+          '${automatic ? "Автооценка" : "Вручную"} · погрешность смещения ${f(input.positionErrorM * 1000, 2)} мм'),
+      if (widget.setup != null && !saved)
+        FilledButton.icon(
+            onPressed: busy ? null : saveFit,
+            icon: const Icon(Icons.save_outlined),
+            label: const Text('Сохранить расчёт в историю')),
       if (fit.beta == null)
         Text('Лучший численный вариант ${f(fit.candidate, 2)} кг/с'),
       const Text(
@@ -371,6 +539,32 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final maxT = metric.times.last;
+    if (restoreIssue != null) {
+      return Scaffold(
+          appBar: AppBar(title: const Text('Сохранённый расчёт')),
+          body: SafeArea(
+              child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(restoreIssue!))));
+    }
+    if (viewing && result != null) {
+      return Scaffold(
+          appBar: AppBar(title: const Text('Расчёт из истории')),
+          body: SafeArea(
+              child: ListView(
+                  key: const ValueKey('saved-fit'),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                Text(originalName, style: theme.textTheme.titleMedium),
+                OutlinedButton.icon(
+                    onPressed:
+                        busy ? null : () => setState(() => viewing = false),
+                    icon: const Icon(Icons.tune),
+                    label: const Text('Параметры модели')),
+                results(),
+                if (message != null) Text(message!)
+              ])));
+    }
     return Scaffold(
         appBar: AppBar(title: const Text('Модель дерева и β')),
         body: SafeArea(
@@ -447,8 +641,14 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
                   value: ids.contains(id),
                   onChanged: busy
                       ? null
-                      : (v) =>
-                          edit(() => v == true ? ids.add(id) : ids.remove(id)),
+                      : (v) => edit(() {
+                            if (v == true) {
+                              ids.add(id);
+                            } else {
+                              ids.remove(id);
+                            }
+                            refreshEstimate();
+                          }),
                   title: Text('${id + 1} · ${motionLabels[id]}')),
               if (ids.contains(id))
                 field('h$id', 'Высота точки ${id + 1} над землёй, м'),
@@ -465,10 +665,57 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
             RangeSlider(
                 values: interval,
                 max: maxT,
-                onChanged: busy ? null : (v) => edit(() => interval = v)),
+                onChanged: busy
+                    ? null
+                    : (v) => edit(() {
+                          interval = v;
+                          estimate = null;
+                          estimateIssue = null;
+                          if (automatic) {
+                            fields['error'] = '';
+                            errorController.clear();
+                          }
+                        }),
+                onChangeEnd: busy
+                    ? null
+                    : (v) => edit(() {
+                          interval = v;
+                          refreshEstimate();
+                        })),
+            if (estimate != null) ...[
+              Text(
+                  'Автооценка ${f(estimate!.meters * 1000, 2)} мм · ${f(estimate!.pixels, 2)} пикс.',
+                  style: theme.textTheme.titleMedium),
+              Text(
+                  'По горизонтальному движению за первые ${estimate!.trainFrames} кадров участка. Учтены масштаб и разрешение.'),
+              ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Разброс по точкам'),
+                  children: [
+                    for (var j = 0; j < estimate!.points.length; j++)
+                      Text(
+                          'Точка ${estimate!.points[j]} · ${f(estimate!.jitter[j] * 1000, 2)} мм'),
+                    Text(
+                        'Для смещения учтены самая шумная точка, начальный кадр и запас ${f(estimate!.grid * 1000, 2)} мм на разрешение.'),
+                    const Text(
+                        'Быстрые движения могут завышать оценку. Плавный уход метки, ошибки масштаба и поворот камеры могут остаться незамеченными.'),
+                  ]),
+            ] else if (estimateIssue != null)
+              Text(estimateIssue!),
             field('error', 'Ожидаемая погрешность смещения, м'),
-            const Text(
-                'Начальное значение соответствует двум пикселям обработанного кадра. Замените по данным калибровки.'),
+            if (!automatic)
+              TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => edit(() {
+                            automatic = true;
+                            refreshEstimate();
+                          }),
+                  child: const Text('Вернуть автоматическую оценку')),
+            Text(automatic
+                ? 'Оценка приблизительная. Проверьте, что точки не сместились на другие ветви. Для ручной калибровки измените поле.'
+                : 'Используется введённое вручную значение.'),
+            const SizedBox(height: 12),
             field('betaMax', 'Верхняя граница поиска β, кг/с'),
             const Text(
                 'Оптимизация использует первые 70 % непрерывной записи, последние 30 % служат проверкой. Начальные смещения и скорости оцениваются вместе с подбором.'),
