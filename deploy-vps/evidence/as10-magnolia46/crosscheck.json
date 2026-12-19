@@ -1,0 +1,20 @@
+{
+  "matched_frames": 9483,
+  "source": "direct_field_measurements.mat",
+  "videos": 20,
+  "metrics_absolute_tolerance": 1.1e-06,
+  "per_clip": [
+    "sd_px",
+    "reference_sd_px",
+    "rmse_px",
+    "mae_px",
+    "r"
+  ],
+  "same_native_code_and_model": {
+    "VideoFrames.kt": "354efcde6938cdac3993efd3add88bb52fb4888d6242756d558a25c1a6dc0824",
+    "MotionAnalysis.kt": "75ce89c2c4a4d57a6872b9cc1498337c28387ee9e5bab21e34384be5c126dd36",
+    "SwayTracker.kt": "1e57de9206bf039d2d9ae75035203d2a90e99c4728220473038e20af7eab99b3",
+    "VideoTreeModel.kt": "82e7c70ffa689a01d8fa923dcb0ccf028f1495ca20da7d662542539db89817c8",
+    "best_float16.tflite": "49d063f93a8dd1d6959ec0ad5e837ebe532d8c16d100087277e8a7104d54ed9a"
+  }
+}

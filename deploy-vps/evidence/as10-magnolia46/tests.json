@@ -1,0 +1,13 @@
+{
+  "flutter": 416,
+  "android": {
+    "com.example.arborscan_app.ArAvailabilityFailureTest": 7,
+    "com.example.arborscan_app.ArGeometryTest": 2,
+    "com.example.arborscan_app.SwayTrackerTest": 8
+  },
+  "analyze": "clean on scoped Dart sources and tests",
+  "instrumentation": "SM-S928B, standalone instrumentation with matching tracker source and model",
+  "manual_app_ui": false,
+  "installed": true,
+  "apk_sha256": "a33696b385e8d06292cceed64ac3062074cd51acee3c794594c0eca3c8bb900f"
+}

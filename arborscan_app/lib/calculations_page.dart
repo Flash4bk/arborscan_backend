@@ -45,6 +45,17 @@ class _CalculationsPageState extends State<CalculationsPage>
             title: const Text('Расчёты дерева'),
             bottom: TabBar(
                 controller: _tabs,
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicatorPadding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                indicator: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(14)),
+                labelColor: Theme.of(context).colorScheme.onPrimary,
+                unselectedLabelColor: Theme.of(context).colorScheme.onSurface,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
                 tabs: const [

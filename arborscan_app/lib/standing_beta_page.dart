@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
+import 'motion_check.dart';
 
 import 'beta_motion.dart';
 import 'motion_export.dart';
@@ -589,8 +590,7 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
                 ? 'Ветер X — ${f(wind!.speeds.first)} м/с, постоянный'
                 : 'Синхронный ряд ветра X, ${wind!.times.length} записей'),
             if (wind!.isConstant)
-              CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
+              MotionCheck(
                   value: constantConfirmed,
                   onChanged: busy
                       ? null
@@ -636,8 +636,7 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
             const Text(
                 'Выберите минимум две различные высоты выше земли. Для точек кроны нужны ориентиры, движущиеся вместе с основной осью ствола.'),
             for (var id = 0; id < 4; id++) ...[
-              CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
+              MotionCheck(
                   value: ids.contains(id),
                   onChanged: busy
                       ? null
@@ -653,8 +652,7 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
               if (ids.contains(id))
                 field('h$id', 'Высота точки ${id + 1} над землёй, м'),
             ],
-            CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
+            MotionCheck(
                 value: confirmed,
                 onChanged:
                     busy ? null : (v) => edit(() => confirmed = v ?? false),

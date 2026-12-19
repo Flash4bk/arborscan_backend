@@ -3,6 +3,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'motion_check.dart';
+import 'wind_response_page.dart';
+
 import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
@@ -244,7 +247,8 @@ class _TreeMotionTabState extends State<TreeMotionTab>
             DecoratedBox(
                 decoration: BoxDecoration(
                     color: AppTheme.color(context, AppTheme.surface2),
-                    borderRadius: BorderRadius.circular(22)),
+                    border: Border.all(color: theme.colorScheme.outline),
+                    borderRadius: BorderRadius.circular(19)),
                 child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(
@@ -267,29 +271,55 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                                       const Icon(Icons.video_library_outlined),
                                   label: const Text('Выбрать видео'))),
                         ]))),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+            Card(
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  leading: Icon(Icons.scatter_plot_outlined,
+                      color: theme.colorScheme.primary),
+                  title: const Text('Ветер и отклонение',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle:
+                      const Text('Магнолия · 20 записей с измерениями ветра'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const WindResponsePage())),
+                )),
             OutlinedButton.icon(
                 onPressed: () => Navigator.push(context,
                     MaterialPageRoute(builder: (_) => const MotionHistory())),
                 icon: const Icon(Icons.history),
                 label: const Text('Сохранённые видеоанализы')),
-            CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
+            MotionCheck(
                 value: _compare,
                 onChanged: (v) => setState(() => _compare = v ?? false),
                 title: const Text('Сравнить с версией 39'),
                 subtitle: const Text(
                     'Запустить оба алгоритма до ручных правок. Потребуется больше времени.')),
-            Text('Как снять дерево', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            const Text(
-                'Закрепите камеру. Оставьте в кадре весь ствол и крону одного дерева. Снимайте без приближения и поворотов. Рекомендуется MP4 (H.264).'),
-            const SizedBox(height: 16),
-            const Text(
-                'Обработка идёт на устройстве. Видео не отправляется на сервер. Чтобы оставить графики и точки на телефоне, откройте «Графики и сохранение» после расчёта.'),
-            const SizedBox(height: 12),
-            const Text(
-                'Экспериментальная функция. Движение камеры влияет на результат. Коэффициент β и устойчивость дерева здесь не определяются.'),
+            Card(
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                    leading: const Icon(Icons.help_outline),
+                    title: Text('Как снять дерево',
+                        style: theme.textTheme.titleMedium),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    children: const [
+                      Text(
+                          'Для своего графика откройте «Графики и сохранение» → «Ветер и отклонение» и загрузите CSV с измерениями ветра за время записи.'),
+                      SizedBox(height: 10),
+                      Text(
+                          'Закрепите камеру. Оставьте в кадре весь ствол и крону одного дерева. Снимайте без приближения и поворотов. Рекомендуется MP4 (H.264).'),
+                      SizedBox(height: 16),
+                      Text(
+                          'Обработка идёт на устройстве. Видео не отправляется на сервер. Чтобы оставить графики и точки на телефоне, откройте «Графики и сохранение» после расчёта.'),
+                      SizedBox(height: 12),
+                      Text(
+                          'Для подбора β нужны масштаб, параметры дерева и ветер. По одной записи риск падения определить нельзя.'),
+                    ])),
           ] else
             ..._editor(c, theme),
         ]));
@@ -353,7 +383,9 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                               Image.memory(c.trees[c.tree].mask,
                                   fit: BoxFit.fill,
                                   filterQuality: FilterQuality.low),
-                            CustomPaint(painter: _Points(c, _trail && !_dirty)),
+                            CustomPaint(
+                                painter: _Points(c, _trail && !_dirty,
+                                    _edit ? c.selected : null)),
                           ]),
                         )),
               ),
@@ -395,7 +427,7 @@ class _TreeMotionTabState extends State<TreeMotionTab>
       if (i == 0 && c.trees.isEmpty && !ready)
         Text(c.modelError
             ? 'Модель недоступна. Расставьте точки вручную.'
-            : 'Дерево не выделено. Отметьте ствол и крону вручную.'),
+            : 'Дерево не выделено. Укажите точки на первом кадре. Для сравнения с магнолией поставьте точку 4 на самую верхушку.'),
       if (i == 0 && c.trees.isNotEmpty)
         Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -441,6 +473,17 @@ class _TreeMotionTabState extends State<TreeMotionTab>
         Wrap(spacing: 8, runSpacing: 4, children: [
           for (int id = 0; id < 4; id++)
             ChoiceChip(
+              selectedColor: theme.colorScheme.primary,
+              showCheckmark: false,
+              side: BorderSide(
+                  color: c.selected == id && _edit
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline),
+              labelStyle: TextStyle(
+                  color: c.selected == id && _edit
+                      ? theme.colorScheme.onPrimary
+                      : theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w600),
               label: Text('${id + 1} · ${motionLabels[id]}'),
               avatar: Icon(
                   c.manual(id)
@@ -448,6 +491,9 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                       : missing.contains(id)
                           ? Icons.add_location_alt_outlined
                           : Icons.check,
+                  color: c.selected == id && _edit
+                      ? theme.colorScheme.onPrimary
+                      : theme.colorScheme.onSurface,
                   size: 16),
               selected: c.selected == id && _edit,
               onSelected: (_) => setState(() {
@@ -459,8 +505,15 @@ class _TreeMotionTabState extends State<TreeMotionTab>
         if (_edit)
           Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                  'Точка ${c.selected + 1} · ${motionLabels[c.selected]}. Нажмите на нужное место кадра. Для приближения разведите два пальца.')),
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      border: Border.all(color: theme.colorScheme.primary),
+                      borderRadius: BorderRadius.circular(12),
+                      color: AppTheme.color(context, AppTheme.surface2)),
+                  child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                          'Точка ${c.selected + 1} · ${motionLabels[c.selected]}. Нажмите на нужное место кадра. Для приближения разведите два пальца.')))),
         Wrap(
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -506,7 +559,8 @@ class _TreeMotionTabState extends State<TreeMotionTab>
 }
 
 class _Points extends CustomPainter {
-  _Points(this.c, this.trail);
+  _Points(this.c, this.trail, this.active);
+  final int? active;
   final MotionClip c;
   final bool trail;
   @override
@@ -540,6 +594,20 @@ class _Points extends CustomPainter {
       }
       final p = xy(point);
       final pen = Paint()..style = PaintingStyle.stroke;
+      if (active == id) {
+        canvas.drawCircle(
+            p,
+            13,
+            pen
+              ..color = Colors.black
+              ..strokeWidth = 5);
+        canvas.drawCircle(
+            p,
+            13,
+            pen
+              ..color = Colors.white
+              ..strokeWidth = 2.5);
+      }
       canvas.drawCircle(
           p,
           6,

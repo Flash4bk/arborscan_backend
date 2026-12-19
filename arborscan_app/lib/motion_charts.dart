@@ -1,6 +1,9 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'motion_check.dart';
+import 'wind_response_page.dart';
+
 import 'motion_result.dart';
 import 'tracking_error.dart';
 import 'tree_motion.dart';
@@ -132,6 +135,16 @@ class _MotionChartsState extends State<MotionCharts> {
                 const Text(
                     'Показана непрерывность отслеживания. Точность координат не проверена.'),
               ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              WindResponsePage(result: r, stable: stable))),
+                  icon: const Icon(Icons.scatter_plot_outlined),
+                  label: const Text('Ветер и отклонение')),
+              const SizedBox(height: 8),
               if (r.standingFit != null)
                 FilledButton.icon(
                     onPressed: () => Navigator.push(
@@ -148,6 +161,7 @@ class _MotionChartsState extends State<MotionCharts> {
                               firstFrame: widget.firstFrame))),
                   icon: const Icon(Icons.calculate_outlined),
                   label: const Text('Подготовка расчёта β')),
+              const SizedBox(height: 8),
               OutlinedButton.icon(
                   onPressed: () => Navigator.push(
                       context,
@@ -205,8 +219,7 @@ class _MotionChartsState extends State<MotionCharts> {
                   semanticFormatterCallback: (v) =>
                       '${_sec(r.times[v.round()])} с'),
               for (int id = 0; id < 4; id++)
-                CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
+                MotionCheck(
                     dense: true,
                     activeColor: colors[id],
                     title: Text('${id + 1} · ${motionLabels[id]}',
@@ -378,31 +391,39 @@ class _MotionHistoryState extends State<MotionHistory> {
                           future: store.read(f),
                           builder: (c, item) {
                             final d = item.data;
-                            return ListTile(
-                                title: Text(d?.name ??
-                                    (item.hasError
-                                        ? 'Ошибка чтения'
-                                        : 'Загрузка…')),
-                                subtitle: d == null
-                                    ? null
-                                    : Text(
-                                        '${_stamp(d.created)} · ${d.complete}/${d.times.length}'),
-                                onTap: d == null
-                                    ? null
-                                    : () async {
-                                        await Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                                builder: (_) => MotionCharts(d,
-                                                    saved: true)));
-                                        if (mounted) {
-                                          setState(() => files = store.list());
-                                        }
-                                      },
-                                trailing: IconButton(
-                                    icon: const Icon(Icons.delete_outline),
-                                    tooltip: 'Удалить',
-                                    onPressed: () => remove(f)));
+                            return Card(
+                                margin: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                    leading: Icon(d?.standingFit == null
+                                        ? Icons.timeline
+                                        : Icons.functions),
+                                    title: Text(d?.name ??
+                                        (item.hasError
+                                            ? 'Ошибка чтения'
+                                            : 'Загрузка…')),
+                                    subtitle: d == null
+                                        ? null
+                                        : Text(
+                                            '${_stamp(d.created)} · ${d.complete}/${d.times.length}'),
+                                    onTap: d == null
+                                        ? null
+                                        : () async {
+                                            await Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        MotionCharts(d,
+                                                            saved: true)));
+                                            if (mounted) {
+                                              setState(
+                                                  () => files = store.list());
+                                            }
+                                          },
+                                    trailing: IconButton(
+                                        icon: const Icon(Icons.delete_outline),
+                                        tooltip: 'Удалить',
+                                        onPressed: () => remove(f))));
                           });
                     });
               })));

@@ -3,6 +3,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'motion_check.dart';
+import 'wind_response_page.dart';
+
 import 'beta_motion.dart';
 import 'motion_export.dart';
 import 'motion_result.dart';
@@ -550,8 +553,7 @@ class _BetaMotionPageState extends State<BetaMotionPage> {
           field('length', 'Известная длина эталона, м'),
           field('referenceSource', 'Описание эталона и источник длины',
               text: true),
-          CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
+          MotionCheck(
               value: plane,
               onChanged: busy ? null : (v) => _edit(() => plane = v ?? false),
               title: const Text(
@@ -677,8 +679,7 @@ class _BetaMotionPageState extends State<BetaMotionPage> {
             field('windZ', 'Ветер Z, м/с (условно постоянный)', signed: true),
           ] else ...[
             const Text('CSV ветра выбран'),
-            CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
+            MotionCheck(
                 value: windAligned,
                 onChanged:
                     busy ? null : (v) => _edit(() => windAligned = v ?? false),
@@ -699,6 +700,29 @@ class _BetaMotionPageState extends State<BetaMotionPage> {
               label: const Text('Загрузить синхронный CSV ветра')),
           const Text(
               'Столбцы: time_s,wind_x_m_s,wind_z_m_s. Требуется минимум 9 записей.'),
+          if (windCsv != null && windAligned)
+            OutlinedButton.icon(
+                onPressed: busy
+                    ? null
+                    : () {
+                        VideoScale? scale;
+                        try {
+                          scale = _scale();
+                        } on FormatException {
+                          scale = null;
+                        }
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => WindResponsePage(
+                                    result: r,
+                                    csv: windCsv,
+                                    scale: scale,
+                                    stable: camera ==
+                                        CameraReference.correctedTranslation)));
+                      },
+                icon: const Icon(Icons.scatter_plot_outlined),
+                label: const Text('Ветер и отклонение')),
           field('windSource', 'Источник ветра, прибор и условия', text: true),
           const SizedBox(height: 12),
           FilledButton.icon(

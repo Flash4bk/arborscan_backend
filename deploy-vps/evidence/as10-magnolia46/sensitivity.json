@@ -1,0 +1,10 @@
+{
+  "complete_recordings": 18,
+  "r_complete": 0.8771721811875786,
+  "mae_complete": 1.6975734444444444,
+  "r_loo_min": 0.8835154935793822,
+  "r_loo_max": 0.9085384229805964,
+  "mean_sd_px": 2.8231483,
+  "mean_reference_sd_px": 4.24858355,
+  "median_relative_sd_deficit_pct": 30.874248584714987
+}
