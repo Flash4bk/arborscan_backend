@@ -94,7 +94,10 @@ class _MotionScienceState extends State<MotionScience> {
     });
   }
 
+  bool get contourSelected => point == 3 && r.contourTip;
+
   void calculate() {
+    if (contourSelected) free = false;
     values = motionSignal(r, point, vertical, mode);
     estimate = analyzeOscillation(times, values,
         start: interval.start, end: interval.end, freeDecay: free);
@@ -161,6 +164,7 @@ class _MotionScienceState extends State<MotionScience> {
 
   List<(String, String)> get summary => [
         ...commonLines,
+        if (r.contourTip) ('Точка 4', 'Верх силуэта, возможна смена листа'),
         (
           'Расчёт отдельной точки',
           'Амплитуда, спектр и затухание ниже относятся к выбранной оси'
@@ -351,7 +355,13 @@ class _MotionScienceState extends State<MotionScience> {
           CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: free,
-              onChanged: busy ? null : (v) => change(() => free = v!),
+              subtitle: contourSelected
+                  ? const Text(
+                      'Выберите устойчивую метку. По верхнему краю силуэта затухание и β не оцениваются.')
+                  : null,
+              onChanged: busy || contourSelected
+                  ? null
+                  : (v) => change(() => free = v!),
               title: const Text(
                   'Выбран интервал свободных колебаний после прекращения нагрузки')),
           if (free) ...[

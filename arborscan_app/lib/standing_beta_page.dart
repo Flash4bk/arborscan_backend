@@ -206,6 +206,7 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
     if (ids.length < 2) {
       ids.addAll([1, 2, 3]);
     }
+    if (metric.result.contourTip) ids.remove(3);
     if (fields['h2'] != null) fields['crownBottom'] = fields['h2']!;
     if (fields['h3'] != null) fields['crownTop'] = fields['h3']!;
 
@@ -635,7 +636,10 @@ class _StandingBetaPageState extends State<StandingBetaPage> {
             title('Точки на стволе'),
             const Text(
                 'Выберите минимум две различные высоты выше земли. Для точек кроны нужны ориентиры, движущиеся вместе с основной осью ствола.'),
-            for (var id = 0; id < 4; id++) ...[
+            if (metric.result.contourTip)
+              const Text(
+                  'Точка 4 исключена из подбора β. Верх силуэта может переходить с листа на лист.'),
+            for (var id = 0; id < (metric.result.contourTip ? 3 : 4); id++) ...[
               MotionCheck(
                   value: ids.contains(id),
                   onChanged: busy

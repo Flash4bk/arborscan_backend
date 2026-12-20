@@ -306,7 +306,11 @@ class MetricMotion {
         'beta_kg_s': null,
         'points': [
           for (var id = 0; id < tracks.length; id++)
-            {'id': id + 1, 'label': motionLabels[id]}
+            {
+              'id': id + 1,
+              'label': motionLabels[id],
+              if (id == 3 && result.contourTip) 'method': 'silhouette_extremum'
+            }
         ],
         'frames': [
           for (var i = 0; i < times.length; i++)

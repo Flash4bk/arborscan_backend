@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 class MotionResult {
   MotionResult(this.name, this.width, this.height, this.times, this.rows,
       this.camera, this.recoveries, this.comparison, this.anchors, this.created,
-      {this.betaSetup, this.standingFit}) {
+      {this.betaSetup, this.standingFit, this.contourTip = false}) {
     if (width < 2 ||
         height < 2 ||
         times.length < 2 ||
@@ -28,6 +28,7 @@ class MotionResult {
   }
   final int width, height;
   final String name;
+  final bool contourTip;
   final DateTime created;
   final List<int> times, recoveries, comparison;
   final List<List<Offset?>> rows;
@@ -63,6 +64,7 @@ class MotionResult {
       'comparison': comparison,
       'anchors': anchors,
       'created': created.toIso8601String(),
+      if (contourTip) 'contour': true,
       if (betaSetup != null) 'beta_setup': betaSetup,
       if (standingFit != null) 'standing_fit': standingFit,
     };
@@ -86,6 +88,7 @@ class MotionResult {
         (data['comparison'] as List).cast<int>(),
         data['anchors'],
         DateTime.parse(data['created']),
+        contourTip: data['contour'] == true,
         standingFit: data['standing_fit'] is Map
             ? Map<String, dynamic>.from(data['standing_fit'] as Map)
             : null,

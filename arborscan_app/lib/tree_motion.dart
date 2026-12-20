@@ -13,10 +13,12 @@ Offset _point(List xy) =>
 
 class MotionTree {
   MotionTree(Map data)
-      : original = data['original'] as List?,
+      : silhouette = data['sky'] == true,
+        original = data['original'] as List?,
         mask = data['mask'] as Uint8List,
         points =
             (data['points'] as List).map((p) => _point(p as List)).toList();
+  final bool silhouette;
   final List? original;
   final Uint8List mask;
   final List<Offset> points;
@@ -58,6 +60,17 @@ class MotionClip {
   int selected = 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get edited => _manual.isNotEmpty;
+  bool get skyCandidate => tree >= 0 && trees[tree].silhouette;
+  // A manual tip, even on a later frame, requests one physical feature
+  // throughout. Never splice a leaf extremum into a corrected patch track.
+  bool get useContour =>
+      skyCandidate && !_manual.values.any((row) => row.containsKey(3));
+  bool _trackedContour = false;
+  List<int> _tipJumps = const [];
+  int get tipJumpCount => _tipJumps.length;
+  int? get nextTipJump => _tipJumps.isEmpty
+      ? null
+      : _tipJumps.firstWhere((i) => i > frame, orElse: () => _tipJumps.first);
   List<List<Offset?>>? tracks;
 
   void select(int id) {
@@ -66,6 +79,8 @@ class MotionClip {
     _manual.clear();
     _undo.clear();
     tracks = null;
+    _tipJumps = const [];
+    _trackedContour = false;
   }
 
   Offset? at(int index, int id) =>
@@ -113,7 +128,8 @@ class MotionClip {
   List<Offset?> camera = [];
   List<int> recoveries = [], comparison = [];
   MotionResult result(String name) => MotionResult(name, width, height, times,
-      tracks!, camera, recoveries, comparison, anchors, DateTime.now());
+      tracks!, camera, recoveries, comparison, anchors, DateTime.now(),
+      contourTip: _trackedContour);
 
   void accept(dynamic data) {
     final meta = data is Map ? data : {'rows': data};
@@ -143,6 +159,22 @@ class MotionClip {
       }).toList();
     }).toList();
     if (rows.first.contains(null)) throw const FormatException();
+    _trackedContour = meta['contour'] == true;
+    // A review hint, not an error classifier. Never reject a fast movement
+    // or fill a gap. Subtract camera motion only for a pair of valid shifts.
+    _tipJumps = [];
+    if (_trackedContour) {
+      for (int i = 1; i < rows.length; i++) {
+        final a = rows[i - 1][3], b = rows[i][3];
+        if (a == null || b == null) continue;
+        final before = shifts[i - 1], after = shifts[i];
+        final cameraDx =
+            before == null || after == null ? 0.0 : after.dx - before.dx;
+        if (((b.dx - a.dx) * (width - 1) - cameraDx).abs() >= width * .04) {
+          _tipJumps.add(i);
+        }
+      }
+    }
     tracks = rows;
     camera = shifts;
     recoveries = found;
@@ -180,6 +212,7 @@ class MotionService {
       channel.invokeMethod('track', <String, dynamic>{
         ...clip.anchors,
         'tree': clip.tree,
+        'contour': clip.useContour,
         'compare': compare,
         if (clip.tree >= 0 && !clip._manual.containsKey(0))
           'original': clip.trees[clip.tree].original

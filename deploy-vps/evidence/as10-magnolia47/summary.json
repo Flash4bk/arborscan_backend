@@ -1,0 +1,17 @@
+{
+  "videos": 20,
+  "detected": 20,
+  "model_errors": 0,
+  "sampled": 9600,
+  "valid": 9600,
+  "all_four": 9599,
+  "mae_px": 0.439309,
+  "rmse_px": 1.309454,
+  "p95_px": 1.19375,
+  "max_px": 33.19375,
+  "sd_mae_px": 0.064649,
+  "sd_bias_px": -0.027747,
+  "sd_wind_r": 0.893179,
+  "sd_ref_wind_r": 0.895671,
+  "sd_full_ref_wind_r": 0.899157
+}

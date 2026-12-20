@@ -18,6 +18,21 @@ class VideoFrames(val folder: File) {
     var height = 0
     var trees = emptyList<Map<String, Any>>()
     var modelError = false
+    private var skyCrown: SkyCrown? = null
+
+    private fun trySilhouette(bitmap: Bitmap) {
+        val pixels = IntArray(width*height)
+        bitmap.getPixels(pixels,0,width,0,0,width,height)
+        val crown = SkyCrown.detect(pixels,width,height) ?: return
+        val overlay = Bitmap.createBitmap(crown.mask,width,height,Bitmap.Config.ARGB_8888)
+        val png = java.io.ByteArrayOutputStream()
+        try {
+            if (!overlay.compress(Bitmap.CompressFormat.PNG,100,png)) return
+        } finally { overlay.recycle() }
+        skyCrown = crown
+        trees = listOf(mapOf("mask" to png.toByteArray(), "points" to crown.points,
+            "original" to crown.points, "sky" to true))
+    }
 
     private fun preview(image: Image, rotation: Int): Bitmap {
         val crop = image.cropRect
@@ -121,6 +136,7 @@ class VideoFrames(val folder: File) {
                                         try { trees=VideoTreeModel.detect(context,bitmap) }
                                         catch (_: Exception) { modelError=true }
                                         catch (_: LinkageError) { modelError=true }
+                                        if (trees.isEmpty()) trySilhouette(bitmap)
                                     }
                                     val file=File(folder,"${times.size}.jpg")
                                     check(folder.usableSpace>32L*1024*1024) { "space" }
@@ -171,7 +187,7 @@ class VideoFrames(val folder: File) {
 
     @Suppress("UNCHECKED_CAST")
     private fun refine() {
-        if(trees.isEmpty()) return
+        if(trees.isEmpty() || skyCrown != null) return
         val sample=listOf(0,min(2,times.lastIndex),min(6,times.lastIndex)).distinct().map(::readGray)
         trees=trees.map { t ->
             val old=t["points"] as List<List<Double>>
@@ -186,6 +202,9 @@ class VideoFrames(val folder: File) {
         val control=List(4){ AdaptiveTrack(width,height) }
         val tree=trees.getOrNull(edits["tree"] as? Int ?: -1)
         val mask=tree?.let(::region)
+        val contour = skyCrown?.takeIf { tree?.get("sky")==true && edits["contour"]==true }
+        var missingTip = false
+        var tipReturns = 0
         val original=edits["original"] as? List<*>
         val camera=mutableListOf<List<Double>?>()
         var background:BackgroundMotion?=null
@@ -226,10 +245,18 @@ class VideoFrames(val folder: File) {
                     if(ok) counts[k]++ else if(firstLoss[k]<0) firstLoss[k]=index
                 }
             }
-            trackers.mapIndexed { id,tracker -> tracker.next(gray,anchors[id],shift)?.values() }
+            trackers.mapIndexed { id,tracker ->
+                if (id == 3 && contour != null && index > 0) {
+                    val tip = contour.tip(originalGray,shift)
+                    if (missingTip && tip != null) tipReturns++
+                    missingTip = tip == null
+                    tip?.values()
+                } else tracker.next(gray,anchors[id],shift)?.values()
+            }
         }
         return mapOf("rows" to rows,"camera" to camera,
-            "recoveries" to trackers.map{it.recoveries},
+            "contour" to (contour != null),
+            "recoveries" to trackers.mapIndexed { id,t -> t.recoveries + if (id == 3) tipReturns else 0 },
             "comparison" to if(compare) counts.toList()+firstLoss.toList() else emptyList<Int>())
     }
 }

@@ -428,6 +428,24 @@ class _TreeMotionTabState extends State<TreeMotionTab>
         Text(c.modelError
             ? 'Модель недоступна. Расставьте точки вручную.'
             : 'Дерево не выделено. Укажите точки на первом кадре. Для сравнения с магнолией поставьте точку 4 на самую верхушку.'),
+      if (c.skyCandidate && !_playing)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                  c.useContour
+                      ? 'Верхушка по силуэту'
+                      : 'Верхушка по ручной метке',
+                  style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(c.useContour
+                  ? 'Проверьте ствол и крону на фоне неба. Точка 4 следует за самым высоким видимым листом. Чтобы следить за одной ветвью, поставьте точку 4 на её развилку вручную.'
+                  : 'Для всей записи включено отслеживание участка ветви. Чтобы вернуться к силуэту, отмените правки точки 4.'),
+            ]),
+          ),
+        ),
       if (i == 0 && c.trees.isNotEmpty)
         Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -462,6 +480,15 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                   _edit = true;
                 }),
             label: const Text('Найти потерянную точку')),
+      if (tracked && !_dirty && !_playing && c.tipJumpCount > 0) ...[
+        OutlinedButton.icon(
+          onPressed: () => _seek(c.nextTipJump!),
+          icon: const Icon(Icons.skip_next_outlined),
+          label: Text('К скачку верхушки · всего ${c.tipJumpCount}'),
+        ),
+        const Text(
+            'Сдвиг по горизонтали от 4 % ширины кадра за шаг. Проверьте соседние кадры. Это может быть порыв ветра или смена верхнего листа.'),
+      ],
       if (tracked && !_dirty && !gap)
         const Text(
             'Все четыре точки прослежены. Проверьте их положение на видео.'),
@@ -628,6 +655,7 @@ class _Points extends CustomPainter {
               text: '${id + 1}',
               style: const TextStyle(
                   color: Colors.black,
+                  fontFamily: 'Atlas',
                   fontWeight: FontWeight.w700,
                   fontSize: 12)),
           textDirection: TextDirection.ltr)

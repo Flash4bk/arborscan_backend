@@ -370,6 +370,9 @@ StandingObservations selectStandingObservations({
   required double start,
   required double end,
 }) {
+  if (metric.result.contourTip && ids.contains(3)) {
+    throw const FormatException('Точка силуэта непригодна для подбора β.');
+  }
   final t = metric.times;
   if (ids.length < 2 ||
       ids.length > 4 ||

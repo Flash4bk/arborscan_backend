@@ -119,13 +119,13 @@ void main() {
     await t.pumpWidget(
         MaterialApp(theme: AppTheme.dark(), home: const WindResponsePage()));
     await t.pumpAndSettle();
-    expect(find.textContaining('1 из '), findsOneWidget);
+    expect(find.text('1 из 20 · 5,322 м/с'), findsOneWidget);
     await t.tap(find.text('Размах'));
     await t.pumpAndSettle();
     expect(find.textContaining('Размах по X'), findsOneWidget);
     await t.tap(find.byTooltip('Следующее измерение'));
     await t.pumpAndSettle();
-    expect(find.textContaining('2 из '), findsOneWidget);
+    expect(find.text('2 из 20 · 6,605 м/с'), findsOneWidget);
     final box = t.getRect(find.byKey(const ValueKey('wind-plot')));
     await t.tapAt(box.bottomLeft + const Offset(48, -30));
     await t.pumpAndSettle();

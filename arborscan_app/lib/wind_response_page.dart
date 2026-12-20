@@ -6,6 +6,7 @@ import 'motion_check.dart';
 import 'app_theme.dart';
 import 'beta_motion.dart';
 import 'magnolia_samples.dart';
+import 'magnolia_samples47.dart';
 import 'motion_export.dart';
 import 'motion_result.dart';
 import 'standing_tree_model.dart';
@@ -28,6 +29,7 @@ class WindResponsePage extends StatefulWidget {
 }
 
 class _WindResponseState extends State<WindResponsePage> {
+  bool latest = true;
   bool spread = true, busy = false, aligned = false;
   late bool stable = widget.stable;
   int point = 3, seconds = 5, index = 0;
@@ -106,7 +108,7 @@ class _WindResponseState extends State<WindResponsePage> {
     setState(() => busy = true);
     try {
       final csv = StringBuffer(
-          'sample,wind_m_s,sd_px,range_px,valid_frames,ref_sd_px,ref_range_px,rmse_px,trajectory_r,point,stable,mm_per_pixel,wind_type\r\n');
+          'sample,wind_m_s,sd_px,range_px,valid_frames,ref_sd_px,ref_range_px,rmse_px,trajectory_r,point,stable,mm_per_pixel,wind_type,tracking_method\r\n');
       for (final p in list) {
         csv.writeln([
           p.label,
@@ -121,7 +123,10 @@ class _WindResponseState extends State<WindResponsePage> {
           demo ? 4 : point + 1,
           stable,
           scale == null ? '' : factor,
-          demo ? 'minute_mean' : 'mean_abs_x'
+          demo ? 'minute_mean' : 'mean_abs_x',
+          demo
+              ? (latest ? 'v47_contour' : 'v46_seeded_patch')
+              : (point == 3 && widget.result!.contourTip ? 'contour' : 'patch')
         ].join(','));
       }
       final saved = await saveMotionFile('csv', utf8.encode('\ufeff$csv'));
@@ -146,7 +151,7 @@ class _WindResponseState extends State<WindResponsePage> {
     final theme = Theme.of(context), color = theme.colorScheme;
     final r = widget.result;
     final win = demo
-        ? const WindWindows(magnoliaSamples, 0)
+        ? WindWindows(latest ? magnoliaSamples47 : magnoliaSamples, 0)
         : wind != null && aligned
             ? windWindows(r!, wind!,
                 point: point, stable: stable, seconds: seconds)
@@ -190,10 +195,20 @@ class _WindResponseState extends State<WindResponsePage> {
                         const SizedBox(height: 4),
                         Text('20 видео по 60 секунд · одно дерево',
                             style: theme.textTheme.bodyMedium),
+                        const SizedBox(height: 6),
+                        controls([
+                          chip('47 · Силуэт', latest,
+                              () => setState(() => latest = true)),
+                          chip('46 · Участок', !latest,
+                              () => setState(() => latest = false)),
+                        ]),
                         const SizedBox(height: 12),
                       ] else
                         block([
                           Text(r!.name, style: theme.textTheme.titleMedium),
+                          if (r.contourTip && point == 3)
+                            const Text(
+                                'Верхняя граница кроны может переходить между листьями.'),
                           const SizedBox(height: 6),
                           const Text(
                               'Выберите точку и добавьте ветер за время съёмки. Каждая отметка на графике соответствует одному интервалу.'),
@@ -387,7 +402,7 @@ class _WindResponseState extends State<WindResponsePage> {
                             style: theme.textTheme.titleMedium),
                         const SizedBox(height: 6),
                         Text(demo
-                            ? 'Нажмите на точку или ромб. Каждая пара показывает движение верхушки за одну минуту. Расчёт на S24 Ultra выполнен с заданной стартовой точкой по совпадающим кадрам. RMS показывает среднеквадратичное расхождение относительно средних положений. В карточке r сравнивает траектории за минуту. Под ней r показывает связь выбранной меры движения с ветром по всем записям.'
+                            ? 'Нажмите на точку или ромб. Каждая пара показывает движение верхушки за одну минуту. Переключайте версии, чтобы сравнить одну запись. Для каждой версии расчёт на S24 Ultra учитывает кадры, где она дала результат. При пропусках наборы кадров различаются. RMS показывает среднеквадратичное расхождение относительно средних положений. В карточке r сравнивает траектории за минуту. Под ней r показывает связь выбранной меры движения с ветром по всем записям.'
                             : 'Каждая точка показывает движение за указанный интервал. Интервалы с пропусками, правками и разрывами ветра больше секунды исключены. Неполный остаток видео пропускается.'),
                         const SizedBox(height: 8),
                         const Text(
@@ -395,7 +410,7 @@ class _WindResponseState extends State<WindResponsePage> {
                         if (demo) ...[
                           const SizedBox(height: 8),
                           Text(
-                              'В ${list.where((v) => v.sd < v.referenceSd!).length} из ${list.length} записей разброс в ArborScan меньше, чем у авторов. Авторы измеряли самую высокую точку силуэта, а приложение отслеживало участок кроны.'),
+                              'В ${list.where((v) => v.sd < v.referenceSd!).length} из ${list.length} записей разброс в ArborScan меньше, чем у авторов. Авторы измеряли верх силуэта. Версия 47 ищет его автоматически. В версии 46 начальная метка задана отдельно, затем отслеживается участок кроны.'),
                           const SizedBox(height: 8),
                           const Text(
                               'В архиве одно среднее значение ветра за минуту. Для проверки порывов нужен частый ряд замеров.'),

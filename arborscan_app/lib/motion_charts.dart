@@ -116,6 +116,9 @@ class _MotionChartsState extends State<MotionCharts> {
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
                 children: [
               Text(r.name, style: theme.textTheme.titleLarge),
+              if (r.contourTip)
+                const Text(
+                    'Точка 4 показывает верх силуэта. При порывах самым высоким может стать другой лист. Для оценки изгиба ствола используйте устойчивые метки.'),
               Text('${_stamp(r.created)} · ${r.width} × ${r.height}'),
               const SizedBox(height: 12),
               Text(
@@ -130,8 +133,7 @@ class _MotionChartsState extends State<MotionCharts> {
                 Text('Одинаковые исходные точки, ${r.times.length} кадров'),
                 Text('v39   ${a[0]} · ${first(a[2])}'),
                 Text('v40   ${a[1]} · ${first(a[3])}'),
-                Text(
-                    'Выбранные точки v40   ${r.complete} · ${first(r.firstLost)}'),
+                Text('Выбранные точки   ${r.complete} · ${first(r.firstLost)}'),
                 const Text(
                     'Показана непрерывность отслеживания. Точность координат не проверена.'),
               ],
