@@ -207,6 +207,8 @@ class VideoFrames(val folder: File) {
         var tipReturns = 0
         val original=edits["original"] as? List<*>
         val camera=mutableListOf<List<Double>?>()
+        var axis: AxisTracker? = null
+        val support = mutableListOf<List<List<Double>?>>()
         var background:BackgroundMotion?=null
         val counts=IntArray(2)
         val firstLoss=IntArray(2){-1}
@@ -223,6 +225,7 @@ class VideoFrames(val folder: File) {
             if(index==0) {
                 val seeds=anchors.filterNotNull()
                 require(seeds.size==4)
+                axis = AxisTracker.create(gray,width,height,seeds,mask)
                 val center=seeds.map{it.x}.average()
                 background=BackgroundMotion(width,height,gray) { x,y ->
                     val u=x.toDouble()/width
@@ -232,6 +235,7 @@ class VideoFrames(val folder: File) {
                 }
             }
             val shift=if(index==0) CameraShift(0.0,0.0,0) else background!!.measure(gray)
+            axis?.let { support.add(it.next(gray,shift,index==0)) }
             camera.add(shift?.let{listOf(it.x,it.y,it.support.toDouble())})
             if(compare) {
                 var oldOk=true
@@ -256,6 +260,7 @@ class VideoFrames(val folder: File) {
         }
         return mapOf("rows" to rows,"camera" to camera,
             "contour" to (contour != null),
+            "support" to support,
             "recoveries" to trackers.mapIndexed { id,t -> t.recoveries + if (id == 3) tipReturns else 0 },
             "comparison" to if(compare) counts.toList()+firstLoss.toList() else emptyList<Int>())
     }

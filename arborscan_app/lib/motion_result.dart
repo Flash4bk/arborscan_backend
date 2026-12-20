@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'axis_motion.dart';
 import 'dart:io';
 import 'dart:ui';
 import 'package:path_provider/path_provider.dart';
@@ -8,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 class MotionResult {
   MotionResult(this.name, this.width, this.height, this.times, this.rows,
       this.camera, this.recoveries, this.comparison, this.anchors, this.created,
-      {this.betaSetup, this.standingFit, this.contourTip = false}) {
+      {this.betaSetup, this.standingFit, this.contourTip = false, this.axis}) {
     if (width < 2 ||
         height < 2 ||
         times.length < 2 ||
@@ -29,6 +30,7 @@ class MotionResult {
   final int width, height;
   final String name;
   final bool contourTip;
+  final AxisMotion? axis;
   final DateTime created;
   final List<int> times, recoveries, comparison;
   final List<List<Offset?>> rows;
@@ -65,6 +67,7 @@ class MotionResult {
       'anchors': anchors,
       'created': created.toIso8601String(),
       if (contourTip) 'contour': true,
+      if (axis != null) 'support48': axis!.toJson(),
       if (betaSetup != null) 'beta_setup': betaSetup,
       if (standingFit != null) 'standing_fit': standingFit,
     };
@@ -89,6 +92,8 @@ class MotionResult {
         data['anchors'],
         DateTime.parse(data['created']),
         contourTip: data['contour'] == true,
+        axis: AxisMotion.parse(data['support48'],
+            (data['times'] as List).length, data['width'], data['height']),
         standingFit: data['standing_fit'] is Map
             ? Map<String, dynamic>.from(data['standing_fit'] as Map)
             : null,

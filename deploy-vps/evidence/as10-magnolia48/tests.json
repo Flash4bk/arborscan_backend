@@ -1,0 +1,16 @@
+{
+  "flutter": 426,
+  "flutter_command": "flutter test --no-pub --concurrency=2 -r expanded",
+  "under_load": "One transient HTTP 500 retry widget test failure while building, passed on full rerun",
+  "android": {
+    "com.example.arborscan_app.ArAvailabilityFailureTest": 7,
+    "com.example.arborscan_app.ArGeometryTest": 2,
+    "com.example.arborscan_app.AxisTrackerTest": 3,
+    "com.example.arborscan_app.SkyCrownTest": 3,
+    "com.example.arborscan_app.SwayTrackerTest": 8
+  },
+  "analyze": "clean on scoped Dart sources and tests",
+  "instrumentation": "SM-S928B, dedicated org.arborscan.magnolia48, 20 clips, identical Android tracking sources and tflite asset. Dart measurement on host.",
+  "controls": "JVM replay on 20 first images, known horizontal deformations and camera shifts",
+  "visual": "Flutter local harness and desktop / mobile browser checks, not a manual device UI test"
+}

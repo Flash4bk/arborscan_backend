@@ -61,7 +61,7 @@ private fun subpixel(left:Double, center:Double, right:Double):Double {
 }
 
 // Small eigenvalue of the gradient matrix rejects flat patches and plain edges.
-private fun corner(im:IntArray,w:Int,x:Int,y:Int):Double {
+internal fun corner(im:IntArray,w:Int,x:Int,y:Int):Double {
     var a=0.0
     var b=0.0
     var c=0.0

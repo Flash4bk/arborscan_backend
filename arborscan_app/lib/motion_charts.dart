@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'motion_check.dart';
+import 'axis_panel.dart';
 import 'wind_response_page.dart';
 
 import 'motion_result.dart';
@@ -126,6 +127,7 @@ class _MotionChartsState extends State<MotionCharts> {
                   style: theme.textTheme.titleMedium),
               Text(
                   'Автовосстановлений — ${r.returns}  ·  Правок после старта — ${r.edits}'),
+              if (r.axis != null) AxisPanel(r),
               if (a.isNotEmpty) ...[
                 const Divider(height: 24),
                 Text('Сравнение без последующих правок',

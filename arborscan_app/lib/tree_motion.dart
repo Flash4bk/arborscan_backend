@@ -1,4 +1,5 @@
 import 'motion_result.dart';
+import 'axis_motion.dart';
 import 'package:flutter/services.dart';
 
 const motionLabels = [
@@ -66,6 +67,7 @@ class MotionClip {
   bool get useContour =>
       skyCandidate && !_manual.values.any((row) => row.containsKey(3));
   bool _trackedContour = false;
+  AxisMotion? axis;
   List<int> _tipJumps = const [];
   int get tipJumpCount => _tipJumps.length;
   int? get nextTipJump => _tipJumps.isEmpty
@@ -79,6 +81,7 @@ class MotionClip {
     _manual.clear();
     _undo.clear();
     tracks = null;
+    axis = null;
     _tipJumps = const [];
     _trackedContour = false;
   }
@@ -129,7 +132,7 @@ class MotionClip {
   List<int> recoveries = [], comparison = [];
   MotionResult result(String name) => MotionResult(name, width, height, times,
       tracks!, camera, recoveries, comparison, anchors, DateTime.now(),
-      contourTip: _trackedContour);
+      contourTip: _trackedContour, axis: axis);
 
   void accept(dynamic data) {
     final meta = data is Map ? data : {'rows': data};
@@ -159,6 +162,7 @@ class MotionClip {
       }).toList();
     }).toList();
     if (rows.first.contains(null)) throw const FormatException();
+    axis = AxisMotion.parse(meta['support'], times.length, width, height);
     _trackedContour = meta['contour'] == true;
     // A review hint, not an error classifier. Never reject a fast movement
     // or fill a gap. Subtract camera motion only for a pair of valid shifts.

@@ -32,6 +32,7 @@ class _TreeMotionTabState extends State<TreeMotionTab>
   bool _compare = false;
   bool _mask = true;
   bool _trail = true;
+  bool _supports = false;
   bool _edit = false;
   bool _dirty = false;
   Timer? _timer;
@@ -155,6 +156,7 @@ class _TreeMotionTabState extends State<TreeMotionTab>
     _view.value = Matrix4.identity();
     _mask = true;
     _trail = true;
+    _supports = false;
     _edit = _clip?.tree == -1;
     _dirty = false;
     _error = null;
@@ -384,8 +386,11 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                                   fit: BoxFit.fill,
                                   filterQuality: FilterQuality.low),
                             CustomPaint(
-                                painter: _Points(c, _trail && !_dirty,
-                                    _edit ? c.selected : null)),
+                                painter: _Points(
+                                    c,
+                                    _trail && !_dirty,
+                                    _edit ? c.selected : null,
+                                    _supports && !_dirty)),
                           ]),
                         )),
               ),
@@ -424,6 +429,19 @@ class _TreeMotionTabState extends State<TreeMotionTab>
                       builder: (_) => MotionCharts(result,
                           firstFrame: File('${c.folder}/0.jpg'))));
             }),
+      if (tracked && !_dirty && c.axis != null)
+        Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+                selected: _supports,
+                onSelected: (value) => setState(() => _supports = value),
+                label: const Text('Показать опоры ствола и кроны'))),
+      if (tracked && !_dirty && c.axis != null && _supports)
+        const Text(
+            'Жёлтые штрихи — срезы ствола, голубые точки — участки кроны. Опоры выбираются по первому кадру. Поздние правки меняют только четыре основные метки.'),
+      if (tracked && !_dirty && c.axis == null)
+        const Text(
+            'Для оценки изгиба нужны два различимых края ствола. Проверьте точки 1 и 2 на первом кадре.'),
       if (i == 0 && c.trees.isEmpty && !ready)
         Text(c.modelError
             ? 'Модель недоступна. Расставьте точки вручную.'
@@ -586,13 +604,39 @@ class _TreeMotionTabState extends State<TreeMotionTab>
 }
 
 class _Points extends CustomPainter {
-  _Points(this.c, this.trail, this.active);
+  _Points(this.c, this.trail, this.active, this.supports);
+  final bool supports;
   final int? active;
   final MotionClip c;
   final bool trail;
   @override
   void paint(Canvas canvas, Size size) {
     Offset xy(Offset p) => Offset(p.dx * size.width, p.dy * size.height);
+    if (supports && c.axis != null) {
+      final row = c.axis!.rows[c.frame];
+      final shadow = Paint()
+        ..color = Colors.black
+        ..strokeWidth = 4;
+      for (int i = 0; i < row.length; i++) {
+        final p = row[i];
+        if (p == null) continue;
+        final center = xy(Offset(p.x / (c.width - 1), p.y / (c.height - 1)));
+        if (i < 9) {
+          const d = Offset(4, 0);
+          canvas.drawLine(center - d, center + d, shadow);
+          canvas.drawLine(
+              center - d,
+              center + d,
+              Paint()
+                ..strokeWidth = 2
+                ..color = _gold);
+        } else {
+          canvas.drawCircle(center, 3.8, shadow);
+          canvas.drawCircle(
+              center, 2.5, Paint()..color = Colors.lightBlueAccent);
+        }
+      }
+    }
     for (int id = 0; id < 4; id++) {
       final point = c.at(c.frame, id);
       if (point == null) continue;
