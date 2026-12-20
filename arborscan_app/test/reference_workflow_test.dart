@@ -123,7 +123,7 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await t.runAsync(() => t.enterText(find.byType(TextField), '100'));
     await settle();
-    await t.tap(find.byType(DropdownButton<String>));
+    await t.tap(find.widgetWithText(DropdownButton<String>, 'Метры'));
     await t.pumpAndSettle();
     await t.runAsync(() => t.tap(find.text('Сантиметры').last));
     await settle();

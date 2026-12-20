@@ -21,6 +21,8 @@ import 'combined_reference.dart';
 import 'species_annotation.dart';
 import 'measurement_results_summary.dart';
 import 'science_section_page.dart';
+import 'stability_card.dart';
+import 'photo_stability.dart';
 import 'science_section_service.dart';
 import 'science_result_card.dart';
 import 'calculation_guide.dart';
@@ -153,13 +155,23 @@ class _ServerReportPageState extends State<ServerReportPage> {
                 ServerReportPage(localId: localId, service: _service)));
   }
 
-  Future<void> _openSection(Map snapshot, Map row) async {
+  Widget _preview(Map snapshot, Map? row) => StabilityCard(
+      snapshot: snapshot,
+      key: ValueKey(row?['version_id']),
+      review: row == null ||
+              _busy ||
+              (widget.versionId == null && row['saved'] != true)
+          ? null
+          : (form) => _openSection(snapshot, row, form));
+  Future<void> _openSection(Map snapshot, Map row,
+      [Map<String, dynamic>? proposal]) async {
     final version = await Navigator.push<String>(
       context,
       MaterialPageRoute(
         builder: (_) => ScienceSectionPage(
           sourceVersionId: row['version_id'],
           sourceSnapshot: Map<String, dynamic>.from(snapshot),
+          proposal: proposal,
           service: ScienceSectionService(history: _service),
         ),
       ),
@@ -207,7 +219,8 @@ class _ServerReportPageState extends State<ServerReportPage> {
                 speciesDisplayName(s['report'] as Map?),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              Text('${row['created_at'] ?? s['captured_at'] ?? 'Дата не указана'}'),
+              Text(
+                  '${row['created_at'] ?? s['captured_at'] ?? 'Дата не указана'}'),
               _sectionAction(s, row),
               OutlinedButton.icon(
                 icon: const Icon(Icons.description_outlined),
@@ -226,7 +239,11 @@ class _ServerReportPageState extends State<ServerReportPage> {
                           ),
                         ),
               ),
-              MeasurementResultsSummary(snapshot: Map<String, dynamic>.from(s)),
+              _preview(s, row),
+              MeasurementResultsSummary(
+                  snapshot: Map<String, dynamic>.from(s),
+                  hasPreview:
+                      s['science_result'] == null && photoReference(s) != null),
               if (s.containsKey('science_result'))
                 ScienceResultCard(result: s['science_result']),
               ExpansionTile(
@@ -288,7 +305,13 @@ class _ServerReportPageState extends State<ServerReportPage> {
                 onEdit: photo == null || _busy
                     ? null
                     : () => _act(() => _editSpecies(s, row!, photo))),
-            MeasurementResultsSummary(snapshot: Map<String, dynamic>.from(s)),
+            if (s['science_result'] == null &&
+                photoReference(s)?.trunkM != null)
+              _preview(s, row),
+            MeasurementResultsSummary(
+                snapshot: Map<String, dynamic>.from(s),
+                hasPreview: s['science_result'] == null &&
+                    photoReference(s)?.trunkM != null),
             if (s.containsKey('science_result'))
               ScienceResultCard(result: s['science_result']),
             if (row != null) _sectionAction(s, row),
@@ -750,8 +773,7 @@ class _ServerHistoryPanelState extends State<ServerHistoryPanel> {
                 onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                        builder: (_) =>
-                            ServerReportPage(
+                        builder: (_) => ServerReportPage(
                               localId: r['draft_id'],
                               expectedLocalVersionId: widget.openCalculations
                                   ? r['version_id']
@@ -768,8 +790,7 @@ class _ServerHistoryPanelState extends State<ServerHistoryPanel> {
               onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) =>
-                          ServerReportPage(
+                      builder: (_) => ServerReportPage(
                             versionId: r['version_id'],
                             service: _service,
                             calculationsOnly: widget.openCalculations,

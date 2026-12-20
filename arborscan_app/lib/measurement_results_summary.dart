@@ -8,7 +8,9 @@ import 'report_export_data.dart';
 class MeasurementResultsSummary extends StatelessWidget {
   final Map<String, dynamic> snapshot;
 
-  const MeasurementResultsSummary({super.key, required this.snapshot});
+  final bool hasPreview;
+  const MeasurementResultsSummary(
+      {super.key, required this.snapshot, this.hasPreview = false});
 
   @override
   Widget build(BuildContext context) {
@@ -106,9 +108,11 @@ class MeasurementResultsSummary extends StatelessWidget {
           if (SectionScienceResult.parse(snapshot['science_result'])
                   ?.thresholds ==
               null)
-            const _SummaryRow(
-              key: ValueKey('measurement-summary-critical-wind'),
-              label: 'Критическая скорость ветра (м/с)',
+            _SummaryRow(
+              key: const ValueKey('measurement-summary-critical-wind'),
+              label: hasPreview
+                  ? 'Критическая скорость в сохранённой версии'
+                  : 'Критическая скорость ветра (м/с)',
               value: 'не рассчитана',
             ),
           const _SummaryRow(

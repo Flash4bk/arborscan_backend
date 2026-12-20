@@ -12,9 +12,11 @@ class ScienceSectionPage extends StatefulWidget {
   final String sourceVersionId;
   final ScienceSectionService? service;
   final Map<String, dynamic> sourceSnapshot;
+  final Map<String, dynamic>? proposal;
   const ScienceSectionPage(
       {super.key,
       required this.sourceVersionId,
+      this.proposal,
       this.sourceSnapshot = const {},
       this.service});
   @override
@@ -51,6 +53,7 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
   String? _rootSpecies;
   String _rootModel = 'fi_d2h';
   bool? _available;
+  bool _keptDraft = false;
   Map<String, dynamic>? _operation;
   Future<bool> _lastWrite = Future.value(true);
   bool get _locked =>
@@ -171,7 +174,8 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
       final draft = await _service.draft(_token!, widget.sourceVersionId);
       if (!mounted || _invalid) return;
       _operation = draft;
-      final form = draft?['form'];
+      _keptDraft = draft != null && widget.proposal != null;
+      final form = draft == null ? widget.proposal : draft['form'];
       if (form is Map) {
         for (final entry in _controllers.entries) {
           entry.value.text = form[entry.key] is String ? form[entry.key] : '';
@@ -433,8 +437,13 @@ class _ScienceSectionPageState extends State<ScienceSectionPage> {
       appBar: AppBar(title: const Text('Сценарий сечения')),
       body: AppContentList(padding: const EdgeInsets.all(16), children: [
         if (_loading || _busy) const LinearProgressIndicator(),
-        const Text(
-            'Введите диаметр одного сечения и эффективную прочность при изгибе (MOR). Приложение не получает прочность из фотографии или вида дерева.'),
+        if (widget.proposal == null)
+          const Text(
+              'Введите диаметр одного сечения и эффективную прочность при изгибе (MOR). Прочность по фото не измеряется.')
+        else if (!_invalid && !_loading)
+          Text(_keptDraft
+              ? 'Открыт прежний сценарий этой версии. Данные из предварительного расчёта не заменили сохранённые значения.'
+              : 'Данные перенесены из оценки по фото. Проверьте вид, размеры, условную прочность и Cd. Если лесная модель не подходит, отключите вывал. Для сохранения подтвердите допущения ниже.'),
         const SizedBox(height: 12),
         if (_invalid)
           Text(_error!)

@@ -101,6 +101,19 @@ Map<String, dynamic> coniferInput(Map form) {
   return request;
 }
 
+// Shared by preview and verification. Call validateConifer before persisting.
+double coniferMomentNm(Map input, num height) {
+  final pine = input['species'] == 'Pinus sylvestris';
+  final d = (input['dbh_cm'] as num) / 100;
+  return switch (input['model']) {
+    'fi_d2h' => (pine ? 36000 : 33000) * d * d * height,
+    'fi_mass' => (pine ? 130 : 110) * (input['fresh_stem_mass_kg'] as num),
+    'pl_dbh' => 1072200 * math.pow(d, 2.1616),
+    _ => throw const FormatException('Неизвестный метод закрепления.'),
+  }
+      .toDouble();
+}
+
 // Verify the saved server estimate independently before displaying it.
 bool validConiferEstimate(dynamic input, dynamic estimate, dynamic moment) {
   if (input is! Map ||
@@ -121,13 +134,7 @@ bool validConiferEstimate(dynamic input, dynamic estimate, dynamic moment) {
     return false;
   }
   final model = input['model'];
-  final pine = input['species'] == 'Pinus sylvestris';
-  final d = (input['dbh_cm'] as num) / 100;
-  final expected = switch (model) {
-    'fi_d2h' => (pine ? 36000 : 33000) * d * d * height,
-    'fi_mass' => (pine ? 130 : 110) * (input['fresh_stem_mass_kg'] as num),
-    _ => 1072200 * math.pow(d, 2.1616),
-  };
+  final expected = coniferMomentNm(input, height);
   return estimate['source_doi'] ==
           (model == 'pl_dbh'
               ? '10.2478/v10111-012-0013-5'

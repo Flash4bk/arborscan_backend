@@ -4,6 +4,7 @@ import 'app_theme.dart';
 import 'calculation_guide.dart';
 import 'report_history_service.dart';
 import 'server_report_page.dart';
+import 'reference_measurement_page.dart';
 import 'tree_motion_tab.dart';
 
 class CalculationsPage extends StatefulWidget {
@@ -74,10 +75,17 @@ class _CalculationsPageState extends State<CalculationsPage>
               const Text(
                 'Откройте нужную версию отчёта, чтобы посмотреть размеры дерева, '
                 'погоду и почву или рассчитать нагрузку на выбранное сечение. '
-                'Для сравнения слома и вывала сосны или ели откройте сценарий '
-                'сечения и выберите «Критическая скорость ветра».',
+                'Снимок с эталоном откроет карточку «Устойчивость дерева». '
+                'Отметьте сечение и крону, проверьте породу и сравните пороги '
+                'с порывом из отчёта. Ручной сценарий доступен отдельно.',
               ),
               const SizedBox(height: 16),
+              FilledButton.icon(
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: const Text('Оценить дерево по фото'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const ReferenceMeasurementPage()))),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 icon: const Icon(Icons.folder_open_outlined),
                 label: const Text('Выбрать отчёт'),

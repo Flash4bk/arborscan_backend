@@ -1,0 +1,15 @@
+{
+  "flutter": 433,
+  "android": {
+    "com.example.arborscan_app.ArAvailabilityFailureTest": 7,
+    "com.example.arborscan_app.ArGeometryTest": 2,
+    "com.example.arborscan_app.AxisTrackerTest": 3,
+    "com.example.arborscan_app.SkyCrownTest": 3,
+    "com.example.arborscan_app.SwayTrackerTest": 8
+  },
+  "analyze": "clean on scoped Dart sources and tests",
+  "parity": "Flutter preview and local Python reference_geometry + section_capacity. 10 species with/without wind, synthetic conditions. No production request.",
+  "history": "10 synthetic persistence records with real Python results and dummy IDs, offline, two PDF builds",
+  "visual": "Flutter harness at 412 px, light/dark. Narrow screen test 320 px at 160%. No field validation or manual phone test.",
+  "magnolia": "20 prior first-frame silhouettes, synthetic scale 2m/64px only. Counts of proposals, no measured accuracy."
+}

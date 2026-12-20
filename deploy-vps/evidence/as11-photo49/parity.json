@@ -1,0 +1,182 @@
+[
+  {
+    "species": "Pinus sylvestris",
+    "stem": 30.760391352007908,
+    "root": 24.12576140368429,
+    "breakMoment": 38484.51000647497,
+    "rootMoment": 25920.000000000004,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Pinus sylvestris",
+    "stem": 30.760391352007908,
+    "root": 24.12576140368429,
+    "breakMoment": 38484.51000647497,
+    "rootMoment": 25920.000000000004,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Picea abies",
+    "stem": 28.815625039180393,
+    "root": 23.09865796314894,
+    "breakMoment": 33772.12102609028,
+    "rootMoment": 23760.000000000004,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Picea abies",
+    "stem": 28.815625039180393,
+    "root": 23.09865796314894,
+    "breakMoment": 33772.12102609028,
+    "rootMoment": 23760.000000000004,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Betula pendula",
+    "stem": 35.42831478834592,
+    "root": null,
+    "breakMoment": 51050.88062083415,
+    "rootMoment": null,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Betula pendula",
+    "stem": 35.42831478834592,
+    "root": null,
+    "breakMoment": 51050.88062083415,
+    "rootMoment": null,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Quercus robur",
+    "stem": 35.699800097906305,
+    "root": null,
+    "breakMoment": 51836.2787842316,
+    "rootMoment": null,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Quercus robur",
+    "stem": 35.699800097906305,
+    "root": null,
+    "breakMoment": 51836.2787842316,
+    "rootMoment": null,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Populus tremula",
+    "stem": 29.478139747537007,
+    "root": null,
+    "breakMoment": 35342.91735288518,
+    "rootMoment": null,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Populus tremula",
+    "stem": 29.478139747537007,
+    "root": null,
+    "breakMoment": 35342.91735288518,
+    "rootMoment": null,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Tilia cordata",
+    "stem": 31.991289897127388,
+    "root": null,
+    "breakMoment": 41626.10266006477,
+    "rootMoment": null,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Tilia cordata",
+    "stem": 31.991289897127388,
+    "root": null,
+    "breakMoment": 41626.10266006477,
+    "rootMoment": null,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Acer platanoides",
+    "stem": 35.699800097906305,
+    "root": null,
+    "breakMoment": 51836.2787842316,
+    "rootMoment": null,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Acer platanoides",
+    "stem": 35.699800097906305,
+    "root": null,
+    "breakMoment": 51836.2787842316,
+    "rootMoment": null,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Populus nigra",
+    "stem": 27.792256682997493,
+    "root": null,
+    "breakMoment": 31415.92653589794,
+    "rootMoment": null,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Populus nigra",
+    "stem": 27.792256682997493,
+    "root": null,
+    "breakMoment": 31415.92653589794,
+    "rootMoment": null,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Fraxinus excelsior",
+    "stem": 37.54527127414122,
+    "root": null,
+    "breakMoment": 57334.06592801373,
+    "rootMoment": null,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Fraxinus excelsior",
+    "stem": 37.54527127414122,
+    "root": null,
+    "breakMoment": 57334.06592801373,
+    "rootMoment": null,
+    "has_wind": true,
+    "same_as_python": true
+  },
+  {
+    "species": "Alnus glutinosa",
+    "stem": 30.44489181850286,
+    "root": null,
+    "breakMoment": 37699.111843077524,
+    "rootMoment": null,
+    "has_wind": false,
+    "same_as_python": true
+  },
+  {
+    "species": "Alnus glutinosa",
+    "stem": 30.44489181850286,
+    "root": null,
+    "breakMoment": 37699.111843077524,
+    "rootMoment": null,
+    "has_wind": true,
+    "same_as_python": true
+  }
+]

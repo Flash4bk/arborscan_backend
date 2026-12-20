@@ -26,6 +26,8 @@ import 'combined_reference.dart';
 import 'contour_workspace_page.dart';
 import 'species_annotation.dart';
 import 'measurement_results_summary.dart';
+import 'stability_card.dart';
+import 'silhouette_lines.dart';
 
 ContourDrafts referenceStore() => ContourDrafts(
     directory: () async => Directory(
@@ -99,6 +101,7 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
   final _environment = SurveyEnvironmentController();
   void _environmentChanged() {
     if (_busy || _invalid || _image == null || _owner == null) return;
+    if (mounted) setState(() {});
     _save().catchError((Object e) {
       if (mounted) setState(() => _error = '$e');
     });
@@ -591,6 +594,107 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
     }
   }
 
+  Future<void> _suggestLines([ReferenceMeasurement? ref]) async {
+    final report = surveyMap(_serverSnapshot?['report']);
+    final pinned = report['contour_preview'];
+    Uint8List? bytes;
+    if (pinned is Map) {
+      if (pinned['correction_id'] != null &&
+          pinned['correction_id'] == _serverSnapshot?['correction_id'] &&
+          pinned['width'] == _width &&
+          pinned['height'] == _height &&
+          pinned['photo_sha256'] == sha256.convert(_image!).toString()) {
+        bytes = base64Decode(pinned['mask_png_base64']);
+      }
+    } else {
+      bytes = savedTreeMask(report);
+    }
+    if (bytes == null) {
+      throw const FormatException(
+          'Сначала нажмите «Выделить дерево на этом фото» или исправьте контур вручную.');
+    }
+    final mask = treeMaskOverlay(bytes, _width, _height, binary: pinned is Map);
+    if (mask == null) {
+      throw const FormatException('Проверьте выделение дерева.');
+    }
+    final primary = ref ??
+        treeFromMask(mask,
+            width: _width,
+            height: _height,
+            lengthM: ReferenceMeasurement.parseLength(_length.text, _unit),
+            samePlane: _plane,
+            reference: _reference,
+            tree: _tree,
+            crown: _crown,
+            outline: ContourEditorState.fromJson(_outline!).points);
+    if (primary == null) {
+      throw const FormatException(
+          'Нужен контур целого дерева с видимым основанием. Отметьте высоту дерева и ширину кроны вручную.');
+    }
+    final lines = proposeLines(primary, mask) ?? {};
+    if (lines.isEmpty && ref != null) {
+      throw const FormatException(
+          'Не удалось уверенно выделить ствол и крону. Проверьте контур дерева или отметьте линии в дополнительных измерениях.');
+    }
+    final preview = ReferenceMeasurement.fromJson({
+      ...primary.toJson(),
+      'version': 2,
+      'method': 'known_object_segment_v2',
+      for (final entry in lines.entries)
+        entry.key: ReferenceMeasurement.encode(entry.value)
+    });
+    final accepted = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+                title: const Text('Проверьте разметку'),
+                content: SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(
+                      height: 280,
+                      child: Center(
+                          child: AspectRatio(
+                              aspectRatio: _width / _height,
+                              child: InteractiveViewer(
+                                  maxScale: 10,
+                                  child: ReferencePreview(
+                                      image: _image!,
+                                      width: _width,
+                                      height: _height,
+                                      reference: preview.toJson(),
+                                      showLayerControls: false))))),
+                  if (ref == null)
+                    Text(
+                        'Высота ≈ ${preview.heightM.toStringAsFixed(2)} м · ширина кроны ≈ ${preview.crownM.toStringAsFixed(2)} м'),
+                  if (preview.trunkM == null || preview.crownHeightM == null)
+                    const Text(
+                        'Часть линий не определена. Добавьте их вручную.'),
+                  if (lines.containsKey('trunk'))
+                    Text(
+                        'Диаметр на 1,30 м ≈ ${(preview.trunkM! * 100).toStringAsFixed(1)} см'),
+                  if (lines.containsKey('crown_height'))
+                    Text(
+                        'Низ кроны ≈ ${preview.crownBaseM!.toStringAsFixed(2)} м'),
+                  const Text(
+                      'Увеличьте фото. Проверьте края коры и нижние живые ветви. Линии можно исправить вручную.')
+                ])),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Отмена')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Применить линии'))
+                ]));
+    await _guard();
+    if (accepted != true || !mounted || _invalid) return;
+    _measurementVersion = 2;
+    _tree = preview.tree;
+    _crown = preview.crown;
+    _crownHeight = preview.crownHeight;
+    _trunk = preview.trunk;
+    _trunkAxis = preview.trunkAxis;
+  }
+
   Future<void> _export() async {
     final result = _result;
     if (result == null) return;
@@ -620,6 +724,12 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
   @override
   Widget build(BuildContext context) {
     final result = _result;
+    final stability = result == null
+        ? const SizedBox.shrink()
+        : StabilityCard(
+            key: ValueKey(_id),
+            snapshot: _snapshot(result),
+            suggest: _busy ? null : () => _run(() => _suggestLines(result)));
     final choosePhoto = OutlinedButton(
         onPressed: _busy ? null : () => _run(_pick),
         child: const Text('Выбрать фото'));
@@ -635,12 +745,13 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
     return Scaffold(
         appBar: AppBar(title: const Text('По известному объекту')),
         body: AppContentList(padding: const EdgeInsets.all(16), children: [
-          if (_busy) const LinearProgressIndicator(),
-          if (_error != null) Text(_error!),
+          // Keep the list positions fixed while the preview is recalculated.
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_busy) const LinearProgressIndicator(),
+            if (_error != null) Text(_error!),
+            if (!_invalid && result == null) measurementHelp,
+          ]),
           if (!_invalid) ...[
-            // Retain list slots when a size becomes incomplete so the lazy
-            // list does not dispose the focused length field.
-            if (result == null) measurementHelp else const SizedBox.shrink(),
             if (result == null) choosePhoto else const SizedBox.shrink(),
             OutlinedButton(
                 onPressed: _busy
@@ -673,12 +784,13 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
               SpeciesAnnotationCard(
                   report: _serverSnapshot?['report'] as Map?,
                   onEdit: _busy ? null : () => _run(_editSpecies)),
+              if (result != null)
+                MeasurementResultsSummary(
+                    snapshot: _snapshot(result), hasPreview: true)
+              else
+                const SizedBox.shrink(),
               // Keep one list slot so an invalid/partial size does not dispose
               // the focused height field when the summary disappears.
-              if (result == null)
-                const SizedBox.shrink()
-              else
-                MeasurementResultsSummary(snapshot: _snapshot(result)),
               if (result == null)
                 const SizedBox.shrink()
               else
@@ -713,10 +825,12 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
               OutlinedButton(
                   onPressed: _busy ? null : () => _run(_selectTree),
                   child: const Text('Выбрать дерево для модели')),
-              OutlinedButton(
-                  onPressed: _busy ? null : () => _run(_analyzeTree),
-                  child: const Text('Выделить дерево на этом фото')),
-              if (_serverMessage != null) Text(_serverMessage!),
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                OutlinedButton(
+                    onPressed: _busy ? null : () => _run(_analyzeTree),
+                    child: const Text('Выделить дерево на этом фото')),
+                if (_serverMessage != null) Text(_serverMessage!),
+              ]),
               SurveyEnvironmentEditor(
                   controller: _environment, original: _image, enabled: !_busy),
               Ui.sectionTitle(context, '1. Размер эталона'),
@@ -788,6 +902,19 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
                       : () => _run(
                           () => _line('reference', 'Основание и верх эталона')),
                   child: const Text('Отметить высоту эталона')),
+              if (_reference.length == 2 &&
+                  _plane &&
+                  _outline?['closed'] == true &&
+                  (_tree.isEmpty || _crown.isEmpty) &&
+                  _trunk.isEmpty &&
+                  _trunkAxis.isEmpty &&
+                  _crownHeight.isEmpty)
+                FilledButton.icon(
+                    onPressed: _busy ? null : () => _run(() => _suggestLines()),
+                    icon: const Icon(Icons.auto_fix_high_outlined),
+                    label: const Text('Определить размеры по контуру'))
+              else
+                const SizedBox.shrink(),
               OutlinedButton(
                   onPressed: _busy
                       ? null
@@ -800,6 +927,7 @@ class _ReferenceMeasurementPageState extends State<ReferenceMeasurementPage> {
                       : () => _run(() =>
                           _line('crown', 'Левый и правый край именно кроны')),
                   child: const Text('Отметить ширину кроны')),
+              stability,
               ExpansionTile(
                 key: const PageStorageKey('reference-extra-measurements'),
                 title: const Text('Дополнительные измерения'),
